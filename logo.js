@@ -2,7 +2,13 @@
   const button = document.querySelector('#menzza-logo')
   const bowl = button.querySelector('img')
   const speech = document.querySelector('#logo-speech')
-  const lines = ['STUDENTI POBEĐUJU!', 'Red je do faksa.']
+  const lines = [
+    'STUDENTI POBEĐUJU!',
+    'Menzza bralee',
+    'IDE HAS',
+    'Nisam menzovao od vremena pa do sad',
+    'Stojane ides li u menzu'
+  ]
   let next = 0, jump, timer
 
   function reset() {
