@@ -72,3 +72,22 @@ dialog:has(#map){width:min(700px,96vw)}
  dialog{padding:16px}
 }
 @media(max-width:380px){#menuDate{display:block;float:none;margin-left:17px}#card .counts svg{display:none}#hero img{width:54px}}
+.step{display:grid;grid-template-columns:1fr 44px 36px 44px 54px;align-items:center;gap:6px;padding:10px 0;border-bottom:1px solid var(--line);font-weight:650}
+.step button,.cashSteps button{font-size:19px;padding:0;min-height:46px;touch-action:manipulation;background:var(--light)}
+.step button:last-child{font-size:15px;color:var(--rust);background:var(--peach)}
+.step output{text-align:center;font-size:21px;font-variant-numeric:tabular-nums}
+.money{padding:15px 0;font-size:17px}
+.cashSteps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.cashSteps button{font-size:14px}
+.extras{margin:10px 0}
+.extras button{font-size:13px;touch-action:manipulation}
+.step button:disabled,.cashSteps button:disabled{opacity:.42;cursor:default}
+.locate,#service .locate{width:100%;background:var(--ink);color:var(--paper);padding:14px;border:0;margin-top:12px}
+#geo{font-weight:600;color:var(--ink)}
+#service #address{flex:1;justify-content:start}
+.dashboard:has(#find) #service{grid-row:1/span 2}
+#find{grid-column:1;grid-row:2}
+#find .locate{margin:0}
+#find{padding:0;border:0}
+@media(max-width:760px){#find{order:0}.dashboard #service{order:0}}
+@media(max-width:380px){.step{grid-template-columns:1fr 40px 29px 40px 43px;font-size:13px;gap:3px}.cashSteps button{font-size:12px}}
