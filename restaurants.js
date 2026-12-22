@@ -1,14 +1,14 @@
-// Redosled čuva indekse iz v0.1. Za četiri lokacije koristimo centar zgrade.
+// Redosled čuva indekse iz v0.1. Koordinate sa sajta SC Beograd.
 // Izvori za satnicu su okvirni. Prednost ima lokalna ispravka po menzi.
 const locations=[
- ['Agronom','Nemanjina 6, Zemun',44.83971,20.41146,'0112615315'],
+ ['Agronom','Nemanjina 6, Zemun',44.840139,20.411949,'0112615315'],
  ['Đušina','Đušina 5',44.812955,20.473978,'0113235569'],
- ['Farmacija','Vojvode Stepe 450',44.747149,20.493449,'0113955999'],
- ['Glumac','Bulevar umetnosti 20',44.814737,20.408421,'0112135684'],
+ ['Farmacija','Vojvode Stepe 450',44.747422,20.494585,'0113951378'],
+ ['Glumac','Bulevar umetnosti 20',44.814668,20.408747,'0112135684'],
  ['Karaburma','Mije Kovačevića 7b',44.815661,20.492123,'0112079738'],
  ['Košutnjak','Blagoja Parovića 156',44.763295,20.427756,'0113553043'],
  ['Lola','Bulevar kralja Aleksandra 75',44.804232,20.479728,'0113400460'],
- ['Mika Mitrović','Kralja Vladimira 33',44.78035,20.47509],
+ ['Mika Mitrović','Kralja Vladimira 33',44.780044,20.475108,'0113954780'],
  ['Obilićev venac','Obilićev venac 4',44.81623,20.45681,'0112623321'],
  ['Patris Lumumba','Ljubice Luković 1',44.808968,20.494476,'0112076490'],
  ['Rifat Burdžović','Milana Rakića 77',44.796858,20.507091,'0113812576'],
