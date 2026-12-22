@@ -6,6 +6,7 @@
     'STUDENTI POBEĐUJU!',
     'Menzza bralee',
     'IDE HAS',
+    'Cao Magii',
     'Nisam menzovao od vremena pa do sad',
     'Stojane ides li u menzu'
   ]
