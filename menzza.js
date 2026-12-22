@@ -42,6 +42,7 @@ function save(message){
  modal.close();render()
  if(message)notify(message,true)
  else $('toast').hidden=true
+ return true
 }
 function restore(){state=undo;save();notify('Promena je poništena.')}
 function choose(){
@@ -91,13 +92,37 @@ function edit(){
 }
 const lastDay=d=>new Date(d.getFullYear(),d.getMonth()+1,0).getDate()
 const dateKey=d=>month(d)+'-'+d.getDate()
+let mealAudio
+function mealPop(){
+ const Context=window.AudioContext||window.webkitAudioContext
+ if(!Context)return
+ try{
+  if(!mealAudio||mealAudio.state==='closed')mealAudio=new Context()
+  const ctx=mealAudio
+  const play=()=>{
+   const at=ctx.currentTime, tone=ctx.createOscillator(), volume=ctx.createGain()
+   tone.frequency.setValueAtTime(730,at)
+   tone.frequency.exponentialRampToValueAtTime(295,at+.09)
+   volume.gain.setValueAtTime(0,at)
+   volume.gain.linearRampToValueAtTime(.105,at+.006)
+   volume.gain.exponentialRampToValueAtTime(.0001,at+.13)
+   tone.connect(volume).connect(ctx.destination)
+   tone.start(at)
+   tone.stop(at+.14)
+  }
+  if(ctx.state==='running')play()
+  else ctx.resume().then(play).catch(()=>{})
+ }catch{ /* Audio is optional. */ }
+}
 function useMeal(i){
  const d=now(),c=state.months[month(d)]
  if(stamp!==dateKey(d)){render();return}
  if(!c)return edit()
  if(!c[i])return
  c[i]--
- save(meals[i]+' −1 · Ostalo '+c[i]);$('counters').children[i].querySelector('b').classList.add('pop')
+ if(!save(meals[i]+' −1 · Ostalo '+c[i]))return
+ mealPop()
+ $('counters').children[i].querySelector('b').classList.add('pop')
 }
 const timetable=()=>state.hours?.[state.place]||regular(state.place)
 const range=s=>s?time(s[0])+'–'+time(s[1]):'Nema podele'
