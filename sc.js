@@ -1,5 +1,4 @@
-// Ručno provereni sadržaj SC i aktuelna upozorenja iz zvaničnog javnog API-ja.
-let feed,online=false,notice,newsOK=false,pending=false
+let feed,pending=false
 const dayISO=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 const validDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))
 const safeLink=s=>typeof s==='string'&&/^https:\/\/(www\.sc\.rs|sc-api\.lav-djuric\.me)\//.test(s)
@@ -22,19 +21,6 @@ function dayMenu(dt){
  $('menuSource').textContent=m?'Plan od '+m.from.split('-').reverse().join('.')+'.':'Rezervni plan od 11.06.2026.'
  return (m?.days||menu)[(dt.getDay()+6)%7]
 }
-function sources(d,next){
- const p=periodFor(d),n=periodFor(next?.date||d)
- const local=state.hours?.[state.place]
- $('badge').textContent=n?'Objava SC':local?'Moja satnica':'Okvirna satnica'
- $('verification').textContent=p?'Termini prema objavi SC.':local?'Koristiš svoje termine.':'Procena · SC nije potvrdio ove termine.'
- $('sourceLink').href=p?.url||n?.url||'https://www.sc.rs/restorani'
- $('syncState').textContent=(feed?'Provera rasporeda i jelovnika • '+feed.checked.split('-').reverse().join('.')+'.':'Učitani su rezervni podaci.')+(!online?' Bez nove provere.':'')+(!newsOK?' Obaveštenja nisu učitana.':'')
- $('note').hidden=!notice
- if(notice){
-  $('note').textContent='SC · '+notice.title+' ↗'
-  $('note').href='https://www.sc.rs/obavestenja/'+notice.slug
- }
-}
 async function jsonFrom(url){
  const res=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)})
  if(!res.ok)throw Error(res.status)
@@ -43,25 +29,15 @@ async function jsonFrom(url){
 async function syncSC(){
  if(pending)return
  pending=true
- const btn=$('sync')
- btn.disabled=true;btn.textContent='Proveravam…'
- await Promise.allSettled([
-  (async()=>{
-   online=false
-   const f=await jsonFrom('./sc.json')
-   if(!validFeed(f)||feed&&feed.checked>f.checked)return
-   feed=f;online=true;refresh()
-   localStorage.setItem('menzza.sc',JSON.stringify(f))
-  })(),
-  (async()=>{
-   newsOK=false
-   const result=await jsonFrom('https://sc-api.lav-djuric.me/api/notifications?sort=publishedAt:desc&pagination%5BpageSize%5D=30')
-   notice=result.data.map(r=>r.attributes).find(a=>/ресторан|исхран|оброк|менз|restoran|ishran|obrok/i.test(a.title)&&/^[a-z0-9-]+$/.test(a.slug)&&Date.now()-Date.parse(a.publishedAt)<30*86400000)
-   newsOK=true
-  })()
- ])
- pending=false;btn.disabled=false;btn.textContent='Osveži'
- refresh()
+ try{
+  const f=await jsonFrom('./sc.json')
+  if(!validFeed(f)||feed&&feed.checked>f.checked)return
+  feed=f
+  refresh()
+  localStorage.setItem('menzza.sc',JSON.stringify(f))
+ }catch{
+  // Keep the last validated schedule and menu when offline.
+ }finally{pending=false}
 }
 try{
  const cached=JSON.parse(localStorage.getItem('menzza.sc'))

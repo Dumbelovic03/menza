@@ -4,7 +4,7 @@
 body{background:var(--bg);color:var(--ink);font:500 15px/1.45 Manrope,system-ui,sans-serif;margin:0 auto;max-width:1050px;padding:0 26px calc(24px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased;transition:color .2s,background .2s}
 button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:13px;background:var(--paper);padding:10px 13px}
 button,.row,header,strong,.balance span,#schedule span,#counters span{display:flex;align-items:center;gap:8px}
-button,summary{font-size:14px;font-weight:750;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{font-size:14px;font-weight:750;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button{justify-content:center;min-height:42px;transition:background .18s,transform .14s,box-shadow .18s,color .18s}
 @media(hover:hover){button:not(:disabled):hover{box-shadow:0 3px 10px #17266a1a;transform:translateY(-1px)}}
 button:not(:disabled):active{transform:scale(.95)}
@@ -23,8 +23,8 @@ strong img{width:52px;height:54px;object-fit:contain;animation:bob 4s ease-in-ou
 #place span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #place svg:first-child{color:var(--red)}#place svg:last-child{width:15px}
 #settings{width:44px;flex:none}#settings svg{width:22px;height:22px}
-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);align-items:start;gap:18px;grid-template-areas:'card food' 'find food' 'service food' 'footer footer' 'help help';grid-template-rows:auto auto 1fr auto auto}
-main>section,details,dialog{border:1px solid var(--line);background:var(--paper);border-radius:24px;padding:23px;box-shadow:var(--shadow);min-width:0}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);align-items:start;gap:18px;grid-template-areas:'card food' 'find food' 'service food';grid-template-rows:auto auto 1fr}
+main>section,dialog{border:1px solid var(--line);background:var(--paper);border-radius:24px;padding:23px;box-shadow:var(--shadow);min-width:0}
 main>section{animation:enter .32s ease-out backwards}
 #card{grid-area:card;position:relative;isolation:isolate;overflow:hidden;color:white;background:linear-gradient(125deg,#161d69,#2d39a6);border:none;box-shadow:0 10px 24px #141d7221}
 #card:before{content:'';position:absolute;z-index:-1;inset:0;background:repeating-radial-gradient(ellipse at 100% 10%,transparent 0 15px,#b3baff26 16px,transparent 17px 22px);mask-image:linear-gradient(60deg,transparent 40%,black);pointer-events:none}
@@ -40,7 +40,7 @@ main>section{animation:enter .32s ease-out backwards}
 .balance span{font-size:14px;font-weight:600;color:#e2e7ff}
 .balance b{font-size:21px;letter-spacing:-.6px}
 #food{grid-area:food;animation-delay:.05s}
-#dateToggle,#service .row>button,#auto,#sync{font-size:13px;color:var(--blue);background:var(--tint);border:none}
+#dateToggle,#service .row>button,#auto{font-size:13px;color:var(--blue);background:var(--tint);border:none}
 #dateToggle svg{width:16px}
 #week{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:13px;animation:enter .18s ease-out}
 #week button{flex-direction:column;font-size:11px;padding:7px 0;gap:3px;border:0;color:var(--muted)}
@@ -62,26 +62,18 @@ main>section{animation:enter .32s ease-out backwards}
 #more{width:100%;color:var(--blue);background:var(--tint);border:none}
 #more[aria-expanded=true] svg{transform:rotate(180deg)}
 #list:not(.expanded) .dish:nth-child(n+4){display:none}
-.source,.check{font-size:12px;margin:14px 0 0}.source{display:flex;justify-content:space-between}
+.source{font-size:12px;margin:14px 0 0}.source{display:flex;justify-content:space-between}
 #service{grid-area:service;animation-delay:.09s}
 .now{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0;color:var(--muted);font-size:13px}
-.now b{color:var(--ink)}#badge{display:none}
+.now b{color:var(--ink)}
 #schedule .row{padding:11px 10px;font-size:14px;border-radius:12px;font-variant-numeric:tabular-nums}
 .current{background:var(--tint);color:var(--blue)}
 #service .location{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 #service #address{background:none;padding:0;text-align:left}
-#note:not([hidden]){display:block;color:var(--red);background:var(--rose);padding:9px;border-radius:10px;font-size:13px;margin-top:8px}
 #find{grid-area:find;justify-content:start;font-size:15px;min-height:56px;padding:12px 18px;border-radius:17px;box-shadow:var(--shadow)}
 #find span{margin-left:auto;font-size:21px}
 #find svg{color:var(--red)}
 .locate{color:var(--blue)}
-details{grid-area:help;padding:0 20px;border-radius:16px}
-summary{list-style:none;display:flex;justify-content:space-between;padding:17px 0}
-summary::-webkit-details-marker{display:none}
-summary:after{content:'+';font-size:21px;line-height:1;color:var(--blue)}
-details[open] summary:after{content:'−'}details[open]{padding-bottom:18px}
-footer{grid-area:footer;color:var(--muted);font-size:12px}
-#sync{padding:8px 12px}
 @keyframes enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 @keyframes bob{50%{transform:translateY(-2px) rotate(-3deg)}}
 @keyframes pop{40%{transform:scale(1.19)}}
@@ -93,7 +85,7 @@ footer{grid-area:footer;color:var(--muted);font-size:12px}
  #place{padding:8px 9px;gap:4px;font-size:13px}#settings{width:40px}
  main{display:flex;flex-direction:column;align-items:stretch;gap:13px}
  main>section{padding:16px;border-radius:21px}
- #card{order:1}#food{order:2}#find{order:3}#service{order:4}footer{order:5}details{order:6}
+ #card{order:1}#food{order:2}#find{order:3}#service{order:4}
  #counters{gap:7px;margin:12px 0}#counters div{padding:10px 6px 6px;border-radius:14px}
  #counters b{font-size:35px;margin:0 0 5px}#counters button{min-height:42px;font-size:20px;border-radius:10px}
  #counters span,#tabs button{font-size:13px;gap:4px}#tabs button svg,#counters svg{width:16px}

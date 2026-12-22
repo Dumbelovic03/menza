@@ -3,8 +3,14 @@ const $=id=>document.getElementById(id)
 const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>'
 const pin=icon('M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0')
 const down=icon('M6 9l6 6 6-6')
-const mealIcons=[icon('M3 9h14v5q0 6-7 6t-7-6zM17 10h2a3 3 0 1 1 0 6h-2M7 3v2m5-2v2'),icon('M2 11h20q-1 9-10 9T2 11M6 7l3-4m2 4 3-4m2 4 3-4'),icon('M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z')]
+const moon=icon('M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z')
+function showGuide(){dialog('Kako radi Menzza?', $('guideBody').innerHTML)}
 const sun=icon('M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0')
+const mealIcons=[
+ icon('M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 7V3m-3 3 3-3 3 3M4 9l2 2m14-2-2 2M2 14h1m18 0h1'),
+ sun,
+ icon('M19.5 16A9 9 0 0 1 8 4.5 9 9 0 1 0 19.5 16ZM17 2l1.2 3.8L22 7l-3.8 1.2L17 12l-1.2-3.8L12 7l3.8-1.2Z')
+]
 const key='menza.bg.v1',system=matchMedia('(prefers-color-scheme: dark)')
 function read(){return JSON.parse(localStorage.getItem(key))||{theme:0,rate:0,months:{},money:0}}
 let state=read(),manual=null,undo,timer,stamp
@@ -20,7 +26,7 @@ function dialog(title,html,close=true){
  if(!modal.open)modal.showModal()
 }
 modal.oncancel=e=>{if(state.place==null && !$('geo'))e.preventDefault()}
-function theme(){document.documentElement.classList.toggle('dark',state.theme===2||(!state.theme&&system.matches));$('settings').innerHTML=document.documentElement.classList.contains('dark')?sun:mealIcons[2]}
+function theme(){document.documentElement.classList.toggle('dark',state.theme===2||(!state.theme&&system.matches));$('settings').innerHTML=document.documentElement.classList.contains('dark')?sun:moon}
 system.onchange=theme
 function notify(message,revert=false){
  if(modal.open){$('error').textContent=message;return}
@@ -39,11 +45,11 @@ function save(message){
 }
 function restore(){state=undo;save();notify('Promena je poništena.')}
 function choose(){
- dialog('Izaberi menzu','<img class="welcome" src="bowl.svg?v=3" alt=""><button class="wide locate"  onclick="showMap(true)">Gde mi je najbliža menza?</button><p>Zapamtićemo izbor na ovom uređaju. Možeš ga promeniti u vrhu stranice.</p><div id="picker">'+locations.map(([name],i)=>'<button onclick="pick('+i+')">'+(name==='Lola'?'Lola · Kralj Aleksandar I':name)+'</button>').join('')+'</div>',state.place!=null)
+ dialog('Izaberi menzu','<img class="welcome" src="bowl.svg?v=3" alt=""><button class="wide locate"  onclick="showMap(true)">Gde mi je najbliža menza?</button><p>Zapamtićemo izbor na ovom uređaju. Možeš ga promeniti u vrhu stranice.</p><div id="picker">'+locations.map(([name],i)=>'<button onclick="pick('+i+')">'+name+'</button>').join('')+'</div>',state.place!=null)
 }
 function pick(id){state.place=id;manual=null;save()}
 function settingsDialog(){
- dialog('Izgled aplikacije','<div id="themes">'+['Prema uređaju','Svetla','Tamna'].map((t,i)=>'<button aria-pressed="'+(state.theme===i)+'" onclick="state.theme='+i+';save()">'+[icon('M3 4h18v13H3zM9 21h6m-3-4v4'),sun,mealIcons[2]][i]+t+(state.theme===i?' ✓':'')+'</button>').join('')+'</div>')
+ dialog('Izgled aplikacije','<div id="themes">'+['Prema uređaju','Svetla','Tamna'].map((t,i)=>'<button aria-pressed="'+(state.theme===i)+'" onclick="state.theme='+i+';save()">'+[icon('M3 4h18v13H3zM9 21h6m-3-4v4'),sun,moon][i]+t+(state.theme===i?' ✓':'')+'</button>').join('')+'</div>')
 }
 function edit(){
  const d=now(),dates=[d]
@@ -125,13 +131,11 @@ function showHours(d,next){
  const [name,address]=locations[state.place]
 
  $('address').textContent=address+' ↗'
- sources(d,next)
  $('headline').textContent=!next?'Nema termina':(next.active?'U toku · ':next.n===0?'Sledi · ':next.n===1?'Sutra · ':week[next.date.getDay()]+' · ')+meals[next.i].toLowerCase()
  $('sub').textContent=!next?name:next.active?'Još '+(next.slot[1]-next.minutes)+' min · do '+time(next.slot[1]):'Počinje u '+time(next.slot[0])
  $('schedule').innerHTML=slotsFor(d).map((s,i)=>'<div class="row '+(next?.i===i&&!next.n?'current':'')+'"><span>'+mealIcons[i]+meals[i]+'</span><b>'+(!s&&i===2&&packFor(d)?'Paket uz ručak':range(s))+'</b></div>').join('')
 }
 function showCard(d){
- renderReminders()
  const counts=state.months[month(d)]
  $('counters').innerHTML=meals.map((m,i)=>'<div><span>'+mealIcons[i]+m+'</span><b>'+(counts?.[i]??'–')+'</b><button aria-label="Skini jedan obrok · '+m+'" '+(counts?.[i]?'':'disabled')+' onclick="useMeal('+i+')">−1</button></div>').join('')
  $('cashLeft').textContent=state.known?rsd(state.money):'– RSD'

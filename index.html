@@ -7,19 +7,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
-<link rel="stylesheet" href="dashboard.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="dashboard.css?v=6">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
 <script async src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script defer src="menu.js"></script><script defer src="restaurants.js?v=31"></script>
-<script defer src="mapa.js?v=4"></script><script defer src="sc.js"></script><script defer src="reminders.js"></script><script defer src="push-client.js"></script><script defer src="menzza.js?v=5"></script>
+<script defer src="mapa.js?v=4"></script><script defer src="sc.js?v=6"></script><script defer src="menzza.js?v=6"></script>
 </head><body>
 <header><strong><img src="bowl.svg?v=3" alt="">Menzza</strong>
 <button id="place" onclick="choose()"></button>
-<button id="bell" aria-label="Podsetnici" title="Podsetnici" onclick="reminderDialog()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 6-2.5 8h17C20.5 15 18 15 18 9M10 20a2.5 2.5 0 0 0 4 0M12 2v1"/></svg></button>
+<button id="guide" aria-label="Kako radi Menzza?" title="Kako radi Menzza?" onclick="showGuide()"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.2c-1 .8-2 1-2 2.5M12 17h.01"/></svg></button>
 <button id="settings" title="Promeni temu" aria-label="Tema" onclick="settingsDialog()"></button></header>
 <main>
-<div id="alerts" aria-live="polite" hidden></div>
 <section id="card">
 <div class="row"><h2>Moji obroci</h2><button id="edit" onclick="edit()"></button></div>
 <div id="counters"></div>
@@ -37,20 +36,22 @@
 </section>
 <section id="service">
 <div class="row"><h2>Radno vreme</h2><button onclick="editHours()">Satnica</button></div>
-<div class="now"><span id="badge"></span><b id="headline"></b><span id="sub"></span></div>
+<div class="now"><b id="headline"></b><span id="sub"></span></div>
 <div id="schedule"></div>
-<p class="check"><span id="verification"></span> <a id="sourceLink" target="_blank" rel="noopener">SC ↗</a></p>
-<a id="note" hidden target="_blank" rel="noopener"></a>
 <div class="row location"><button id="address" onclick="showMap()"></button><button id="mapBtn" onclick="showMap()">Mapa</button></div>
 </section>
 <button id="find" class="locate" onclick="showMap(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10l8 3 3 8z"/></svg>Gde mi je najbliža menza?<span>→</span></button>
-<footer class="row"><span id="syncState"></span><button id="sync" onclick="syncSC()">Osveži</button></footer>
-<details class="panel"><summary>Kako radi menza?</summary>
-<p>Okvirni termini su procene prema <a href="https://www.danubeogradu.rs/bg-adresar/studentski-restorani/">ranijim rasporedima</a>. Zavise od restorana, praznika i sezone. Proveri ih na licu mesta i izmeni pod „Satnica”.</p><p>Novac uplaćuješ na infokiosku ili blagajni. Za obroke koristiš studentsku karticu, a za pribor ti treba žeton sa blagajne restorana.</p>
-<p>Do 20. u mesecu kupuješ po 10, 20 ili 30 obroka. Od 21. možeš pojedinačno, a od 27. i za sledeći mesec. Kupljene obroke koristiš u bilo kojoj menzi do kraja meseca.</p>
-<p>Za studente sa prebivalištem u Beogradu ukupan mesečni broj obroka odgovara broju dana u mesecu. Samostalno biraš raspodelu.</p>
-<p>Vikendom se suva večera obično preuzima uz ručak. Proveri izmene pre odlaska.</p>
-<a href="https://www.sc.rs/restorani" target="_blank" rel="noopener">Studentski centar Beograd ↗</a></details>
+<template id="guideBody">
+<div class="guideBody">
+<p class="byline"><img src="bowl.svg?v=3" alt="">Menzzu je napravio dokoni student koji voli da jede.</p>
+<p><b>Uplata</b> Dopuni studentsku karticu i kupi obroke na infokiosku ili blagajni doma ili menze. Žeton za pribor kupi u menzi.</p>
+<p><b>Kupovina</b> Do 20. kupuješ po 10, 20 ili 30 obroka. <b>Od 21. možeš i pojedinačno.</b> Od 27. možeš kupiti i za sledeći mesec. Obroci važe do kraja meseca za koji su kupljeni.</p>
+<table aria-label="Cene obroka u dinarima"><thead><tr><th>Obrok (din.)</th><th>Budžet</th><th>Samofinansiranje</th></tr></thead>
+<tbody><tr><th>Doručak</th><td>56</td><td>190</td></tr><tr><th>Ručak</th><td>120</td><td>450</td></tr><tr><th>Večera</th><td>90</td><td>380</td></tr></tbody></table>
+<p><b>Stanje</b> Unesi stanje ručno. Posle jela pritisni <b>−1</b> uz obrok. Ako pogrešiš, pritisni „Poništi”.</p>
+<p><b>Radno vreme</b> Termini zavise od menze. Izaberi menzu → Satnica → izmeni termine → Sačuvaj satnicu.</p>
+<button class="wide primary" onclick="editHours()">Izmeni satnicu</button>
+</div></template>
 </main>
 <dialog id="modal" aria-labelledby="heading"></dialog>
 <div role="status" id="toast" hidden></div>
