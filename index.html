@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="sr-Latn"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menza • Beograd</title><link rel="icon" href="bowl.svg">
+<link rel="stylesheet" href="style.css"><script defer src="menu.js"></script><script defer src="app.js"></script>
+</head><body>
+<header><strong><img src="bowl.svg" alt="">menza</strong>
+<button id="place" onclick="choose()"></button>
+<button id="settings" aria-label="Tema i cene" onclick="settingsDialog()"></button></header>
+<main>
+<section id="hero"><div><small id="date"></small><h1 id="title"></h1><button id="locationInfo" onclick="locationDialog()"></button></div><img src="bowl.svg" alt=""></section>
+<div id="layout">
+<section id="food">
+<nav id="week" aria-label="Dani u nedelji"></nav>
+<div id="tabs"></div>
+<div class="row" id="action"></div>
+<div id="list"></div>
+<p>Plan SC Beograd od 11. 6. 2026. Ponuda u izabranoj menzi može da se razlikuje. <a href="https://www.sc.rs/uploads/elovnik_od_08_06_2026_e5f71302e5.pdf?updated_at=2026-06-11T07%3A34%3A11.597Z" target="_blank" rel="noopener">Otvori PDF ↗</a></p>
+</section>
+<aside>
+<section id="card"></section>
+<section class="panel"><div class="row"><h2>Kupovina obroka</h2><button id="rate" onclick="settingsDialog()"></button></div>
+<div id="prices"></div><p id="notice"></p><button class="wide" onclick="edit(true)">Izračunaj dopunu</button></section>
+<details class="panel"><summary>Kako radi menza?</summary>
+<p>Novac uplaćuješ na infokiosku ili blagajni. Za obroke koristiš studentsku karticu, a za pribor ti treba žeton sa blagajne restorana.</p>
+<p>Do 20. u mesecu kupuješ po 10, 20 ili 30 obroka. Od 21. možeš pojedinačno, a od 27. i za sledeći mesec. Kupljene obroke koristiš u bilo kojoj menzi do kraja meseca.</p>
+<p>Za studente sa prebivalištem u Beogradu ukupan mesečni broj obroka odgovara broju dana u mesecu. Samostalno biraš raspodelu.</p>
+<p>Vikendom se suva večera obično preuzima uz ručak. Proveri izmene pre odlaska.</p>
+<a href="https://www.sc.rs/restorani" target="_blank" rel="noopener">Studentski centar Beograd ↗</a></details>
+</aside></div></main>
+<dialog id="modal" aria-labelledby="heading"></dialog>
+<div role="status" id="toast" hidden></div>
+</body></html>
