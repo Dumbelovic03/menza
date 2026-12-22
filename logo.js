@@ -9,10 +9,61 @@
     'Nisam menzovao od vremena pa do sad',
     'Stojane ides li u menzu'
   ]
-  let next = 0, jump, timer
+  let remaining = [], last, jump, timer, audio, output
+  const duration = 3200
+
+  function pickLine() {
+    if (!remaining.length) remaining = [...lines]
+    const choices = remaining.filter(line => line !== last)
+    last = choices[Math.floor(Math.random() * choices.length)]
+    remaining.splice(remaining.indexOf(last), 1)
+    return last
+  }
+
+  // Schedule short pitch bends at the same offsets as the animation.
+  function bounceSound(reduced) {
+    const Context = window.AudioContext || window.webkitAudioContext
+    if (!Context) return
+    try {
+      if (!audio || audio.state === 'closed') audio = new Context()
+      const bus = output = audio.createGain()
+      bus.connect(audio.destination)
+      const play = () => {
+        if (output !== bus || audio.state !== 'running') return
+        const start = audio.currentTime
+        function tone(offset, low, peak, end, length, volume) {
+          const at = start + offset * duration / 1000
+          const osc = audio.createOscillator()
+          const gain = audio.createGain()
+          osc.frequency.setValueAtTime(low, at)
+          osc.frequency.exponentialRampToValueAtTime(peak, at + length * .32)
+          osc.frequency.exponentialRampToValueAtTime(end, at + length)
+          gain.gain.setValueAtTime(0, at)
+          gain.gain.linearRampToValueAtTime(volume, at + .009)
+          gain.gain.exponentialRampToValueAtTime(.0001, at + length)
+          osc.connect(gain).connect(bus)
+          osc.start(at)
+          osc.stop(at + length)
+        }
+        tone(0, 320, 680, 460, .18, .12)
+        if (reduced) return
+        tone(.17, 210, 560, 325, .24, .14)
+        tone(.33, 280, 710, 480, .18, .11)
+        tone(.43, 520, 390, 250, .09, .065)
+        tone(.82, 340, 780, 490, .21, .1)
+        tone(.955, 550, 340, 225, .12, .08)
+      }
+      if (audio.state === 'running') play()
+      else audio.resume().then(play).catch(() => {})
+    } catch {
+      // The visual effect also works without audio access.
+    }
+  }
 
   function reset() {
     clearTimeout(timer)
+    output?.disconnect()
+    output = null
     if (jump) {
       jump.onfinish = null
       jump.cancel()
@@ -23,11 +74,12 @@
   }
 
   button.addEventListener('click', () => {
-    if (button.classList.contains('jumping')) return
+    if (button.classList.contains('jumping')) reset()
     button.classList.add('jumping')
-    const line = lines[next]
-    next = (next + 1) % lines.length
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !bowl.animate) {
+    const line = pickLine()
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches || !bowl.animate
+    bounceSound(reduced)
+    if (reduced) {
       speech.textContent = line
       timer = setTimeout(reset, 2000)
       return
@@ -59,7 +111,7 @@
       frame(.82, x, y, 0, zoom, .9),
       frame(.93, x * .45, y * .13, -15, zoom * .48, 1, 'ease-in'),
       frame(1, 0, 0, 0, 1)
-    ], 3200)
+    ], duration)
     timer = setTimeout(() => {
       speech.textContent = line
       timer = setTimeout(() => { speech.textContent = '' }, 1340)
