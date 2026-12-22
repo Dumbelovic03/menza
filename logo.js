@@ -3,14 +3,14 @@
   const bowl = button.querySelector('img')
   const speech = document.querySelector('#logo-speech')
   const lines = [
-    'STUDENTI POBEDJUJU!',
-    'Ko je poslednji?',
-    'Samo da uzmem hleb.',
+    'STUDENTI POBEĐUJU!',
+    'Potpiši me, ima pohovani kačkavalj.',
+    'Teto, je l’ vam ovaj pre mene sin?',
     'Čuvam mesto za još šestoro.',
-    'Pasulj. Srećno na vežbama.',
-    'A gde je druga šnicla?',
+    'Jebote, opet sam oprao žeton.',
+    'Samo mi je kartica na budžetu.',
     'Red je do faksa.',
-    'Salata se ne računa u prosek.'
+    'Kevo, kuvam svaki dan. Kafu.'
   ]
   let remaining = [], last, jump, timer
 
