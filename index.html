@@ -15,13 +15,19 @@
 <script defer src="mapa.js?v=4"></script><script defer src="sc.js?v=6"></script><script defer src="menzza.js?v=6"></script>
 <style>
 #menzza-logo{font:inherit;letter-spacing:inherit;gap:inherit;border:0;padding:0;background:none;box-shadow:none;transform:none}
-#menzza-logo.jumping img{position:relative;z-index:1001;animation:none;pointer-events:none;filter:drop-shadow(0 5px 6px #10174430)}
-#logo-speech{position:fixed;z-index:1002;left:50%;top:calc(52% - 53px);transform:translate(-50%,-100%);pointer-events:none;width:max-content;max-width:92vw;text-align:center;font-size:16px;font-weight:800;color:var(--paper);background:var(--blue);padding:12px 17px;border-radius:18px;box-shadow:0 5px 20px #10174430}
+#menzza-logo.jumping img{position:relative;z-index:1001;animation:none;pointer-events:none;filter:drop-shadow(0 2px 2px #10174430)}
+#logo-speech{position:fixed;z-index:1002;left:50%;top:calc(50% - var(--lift, 95px));transform:translate(-50%,-100%);pointer-events:none;width:max-content;max-width:92vw;text-align:center;font-size:16px;font-weight:800;color:var(--paper);background:var(--blue);padding:12px 17px;border-radius:18px;box-shadow:0 5px 20px #10174430}
 #logo-speech:empty{padding:0}
+@media(prefers-reduced-motion:no-preference){
+  #logo-speech:not(:empty){animation:say .23s cubic-bezier(.2,.9,.35,1.4);transform-origin:bottom center}
+  #menzza-logo.jumping::before{content:"";position:fixed;inset:0;background:#10174442;pointer-events:none;z-index:1000;animation:shade 3.2s both}
+}
+@keyframes shade{0%,100%{opacity:0}22%,78%{opacity:1}}
+@keyframes say{from{opacity:0;transform:translate(-50%,-85%) scale(.75)}}
 #logo-speech:not(:empty)::after{content:"";position:absolute;left:50%;bottom:-6px;width:14px;height:14px;background:inherit;transform:translateX(-50%) rotate(45deg)}
 @media(prefers-reduced-motion:reduce){#logo-speech{top:90px;transform:translateX(-50%)}#logo-speech::after{display:none}}
 </style>
-<script defer src="logo.js"></script>
+<script defer src="logo.js?v=2"></script>
 </head><body>
 <div id="logo-speech" role="status"></div>
 <header><strong><button id="menzza-logo" type="button" aria-label="Menzza – šta kaže činija?"><img src="bowl.svg?v=3" alt="">Menzza</button></strong>
@@ -53,7 +59,6 @@
 <button id="find" class="locate" onclick="showMap(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10l8 3 3 8z"/></svg>Gde mi je najbliža menza?<span>→</span></button>
 <template id="guideBody">
 <div class="guideBody">
-<p class="byline"><img src="bowl.svg?v=3" alt="">Menzzu je napravio dokoni student koji voli da jede.</p>
 <p><b>Uplata</b> Dopuni studentsku karticu i kupi obroke na infokiosku ili blagajni doma ili menze. Žeton za pribor kupi u menzi.</p>
 <p><b>Kupovina</b> Do 20. kupuješ po 10, 20 ili 30 obroka. <b>Od 21. možeš i pojedinačno.</b> Od 27. možeš kupiti i za sledeći mesec. Obroci važe do kraja meseca za koji su kupljeni.</p>
 <table aria-label="Cene obroka u dinarima"><thead><tr><th>Obrok (din.)</th><th>Budžet</th><th>Samofinansiranje</th></tr></thead>
