@@ -29,6 +29,8 @@ async function jsonFrom(url){
 async function syncSC(){
  if(pending)return
  pending=true
+ const food=document.getElementById("food")
+ food?.setAttribute("aria-busy","true")
  try{
   const f=await jsonFrom('./sc.json')
   if(!validFeed(f)||feed&&feed.checked>f.checked)return
@@ -37,7 +39,7 @@ async function syncSC(){
   localStorage.setItem('menzza.sc',JSON.stringify(f))
  }catch{
   // Keep the last validated schedule and menu when offline.
- }finally{pending=false}
+ }finally{pending=false;food?.removeAttribute("aria-busy")}
 }
 try{
  const cached=JSON.parse(localStorage.getItem('menzza.sc'))

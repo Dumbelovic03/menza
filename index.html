@@ -5,15 +5,29 @@
 <meta name="theme-color" content="#202778">
 <link rel="apple-touch-icon" sizes="180x180" href="menzza-apple.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="bowl.svg?v=3" as="image">
+<style>
+@keyframes bowlPulse{from{transform:scale(.86);opacity:.68}to{transform:scale(1.08);opacity:1}}
+#startup{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;background:var(--bg,#f3f5fb);pointer-events:none}
+#startup img,.loading-bowl,#food[aria-busy=true] h1::after,#map[aria-busy=true]::after{animation:bowlPulse .62s ease-in-out infinite alternate}
+#startup img{width:clamp(88px,26vw,132px)}
+.loading-bowl{width:25px;height:25px}
+#food[aria-busy=true] h1::after,#map[aria-busy=true]::after{content:"";display:inline-block;background:url("bowl.svg?v=3") center/contain no-repeat;width:24px;height:24px;vertical-align:middle;margin-left:8px;pointer-events:none;animation-delay:.25s;opacity:0}
+#map[aria-busy=true]::after{position:absolute;inset:0;margin:auto;width:60px;height:60px;z-index:600}
+@media(prefers-reduced-motion:reduce){#startup img,.loading-bowl,#food[aria-busy=true] h1::after,#map[aria-busy=true]::after{animation:none;opacity:1}}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>document.getElementById('startup')?.remove(),{once:true})
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css?v=6">
 <link rel="stylesheet" href="dashboard.css?v=6">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
 <script async src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script defer src="menu.js"></script><script defer src="restaurants.js?v=31"></script>
-<script defer src="mapa.js?v=4"></script><script defer src="sc.js?v=6"></script><script defer src="menzza.js?v=7"></script>
+<script defer src="mapa.js?v=5"></script><script defer src="sc.js?v=7"></script><script defer src="menzza.js?v=7"></script>
 <style>
 #menzza-logo{font:inherit;letter-spacing:inherit;gap:inherit;border:0;padding:0;background:none;box-shadow:none;transform:none}
 #menzza-logo.jumping img{position:relative;z-index:1001;animation:none;pointer-events:none;filter:drop-shadow(0 2px 2px #10174430)}
@@ -27,9 +41,15 @@
 @keyframes say{from{opacity:0;transform:translate(-50%,-85%) scale(.75)}}
 #logo-speech:not(:empty)::after{content:"";position:absolute;left:50%;bottom:-6px;width:14px;height:14px;background:inherit;transform:translateX(-50%) rotate(45deg)}
 @media(prefers-reduced-motion:reduce){#logo-speech{top:90px;transform:translateX(-50%)}#logo-speech::after{display:none}}
+.guideBody .install-guide{background:var(--tint);border-radius:16px;padding:13px 15px;margin:12px 0 16px}
+.install-guide h3{margin:0;font-size:16px;color:var(--blue);line-height:1.3}
+.guideBody .install-guide p{margin:10px 0 0}
+.install-guide svg{vertical-align:-3px;width:17px;height:17px}
 </style>
 <script defer src="logo.js?v=3"></script>
 </head><body>
+<div id="startup" role="status" aria-label="Učitavanje Menzze"><img src="bowl.svg?v=3" alt=""></div>
+<noscript><style>#startup{display:none}</style></noscript>
 <div id="logo-speech" role="status"></div>
 <header><strong><button id="menzza-logo" type="button" aria-label="Menzza – šta kaže činija?"><img src="bowl.svg?v=3" alt="">Menzza</button></strong>
 <button id="place" onclick="choose()"></button>
@@ -60,6 +80,11 @@
 <button id="find" class="locate" onclick="showMap(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10l8 3 3 8z"/></svg>Gde mi je najbliža menza?<span>→</span></button>
 <template id="guideBody">
 <div class="guideBody">
+<aside class="install-guide">
+<h3>Dodaj Menzzu na početni ekran</h3>
+<p><b>Android · Chrome</b>Otvori Menzzu u Chromeu. Dodirni ⋮ → „Instaliraj i napravi prečicu” → „Instaliraj”. Na nekim telefonima opcija se zove „Dodaj na početni ekran”.</p>
+<p><b>iPhone · Safari</b>Otvori Menzzu u Safariju. U meniju stranice ili na traci dodirni <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M7 10H4v12h16V10h-3"/></svg> Share → Add to Home Screen. Uključi „Open as Web App” ako se pojavi i dodirni „Add”.</p>
+</aside>
 <p><b>Uplata</b> Dopuni studentsku karticu i kupi obroke na infokiosku ili blagajni doma ili menze. Žeton za pribor kupi u menzi.</p>
 <p><b>Kupovina</b> Do 20. kupuješ po 10, 20 ili 30 obroka. <b>Od 21. možeš i pojedinačno.</b> Od 27. možeš kupiti i za sledeći mesec. Obroci važe do kraja meseca za koji su kupljeni.</p>
 <table aria-label="Cene obroka u dinarima"><thead><tr><th>Obrok (din.)</th><th>Budžet</th><th>Samofinansiranje</th></tr></thead>

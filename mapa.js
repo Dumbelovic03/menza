@@ -17,7 +17,11 @@ function showMap(locate=false){
  const box=$('map')
  if(window.L){
   map=L.map(box,{scrollWheelZoom:false}).fitBounds(locations.map((_,id)=>coords(id)),{padding:[18,18]})
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map)
+  box.setAttribute('aria-busy','true')
+  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'})
+  const ready=()=>box.removeAttribute('aria-busy')
+  const fallback=setTimeout(ready,10000)
+  tiles.once('load',()=>{clearTimeout(fallback);ready()}).addTo(map)
   markers=locations.map(([name],id)=>L.marker(coords(id),{title:name,icon:L.divIcon({className:'marker',html:String(id+1),iconSize:[28,28]})}).addTo(map).on('click',()=>mapInfo(id)))
 
  }else box.outerHTML='<p>Mapa nije učitana. Izaberi menzu ispod za navigaciju.</p>'
@@ -54,7 +58,7 @@ function nearest(){
   return
  }
  let best,watch,timeout,done=false
- btn.textContent='Tražim lokaciju…';btn.disabled=true
+ btn.innerHTML='<img class="loading-bowl" src="bowl.svg?v=3" alt="">Tražim lokaciju…';btn.disabled=true
  node.textContent=''
  stopFix=()=>{
   if(done)return
