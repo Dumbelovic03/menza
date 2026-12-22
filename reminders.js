@@ -69,7 +69,7 @@ function calendarFile(items,d){
   const date=firstDate(r,d),title='Menzza · '+r.title
   lines.push('BEGIN:VEVENT','UID:menzza-'+r.id+'@dumbelovic03.github.io','DTSTAMP:'+stampUTC,
   'DTSTART;TZID=Europe/Belgrade:'+date+'T090000','DURATION:PT5M','RRULE:FREQ=MONTHLY;BYMONTHDAY='+r.by,
-  'SUMMARY:'+title,'DESCRIPTION:'+r.message,'URL:https://dumbelovic03.github.io/menza/','TRANSP:TRANSPARENT',
+  'SUMMARY:'+title,'DESCRIPTION:'+r.message,'URL:'+new URL('./',location.href).href,'TRANSP:TRANSPARENT',
   'BEGIN:VALARM','TRIGGER:PT0S','ACTION:DISPLAY','DESCRIPTION:'+title,'END:VALARM','END:VEVENT')
  }
  lines.push('END:VCALENDAR')
