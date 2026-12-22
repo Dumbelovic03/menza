@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="sr-Latn"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Menzza • Beograd</title><link rel="icon" href="bowl.svg?v=2">
+<title>Menzza • Beograd</title><link rel="icon" href="bowl.svg?v=3">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="dashboard.css?v=3">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
 <script async src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script defer src="menu.js"></script><script defer src="restaurants.js"></script>
-<script defer src="mapa.js"></script><script defer src="menzza.js"></script>
+<script defer src="menu.js"></script><script defer src="restaurants.js?v=3"></script>
+<script defer src="mapa.js?v=3"></script><script defer src="menzza.js"></script>
 </head><body>
-<header><strong><img src="bowl.svg?v=2" alt="">Menzza</strong>
+<header><strong><img src="bowl.svg?v=3" alt="">Menzza</strong>
 <button id="place" onclick="choose()"></button>
 <button id="settings" aria-label="Tema" onclick="settingsDialog()"></button></header>
 <main class="dashboard">
@@ -19,13 +19,13 @@
 <div class="row"><span>Na kartici</span><b id="cashLeft"></b></div>
 </section>
 <section id="service" class="panel">
-<div id="hero"><div><small id="badge"></small><h1 id="headline"></h1><b id="sub"></b></div><img src="bowl.svg?v=2" alt=""></div>
+<div id="hero"><div><small id="badge"></small><h1 id="headline"></h1><b id="sub"></b></div><img src="bowl.svg?v=3" alt=""></div>
 <div class="pad">
 <div class="row"><h2>Danas u menzi</h2><button onclick="editHours()">Satnica</button></div>
 <div id="schedule"></div>
 <div class="row"><button id="address" onclick="showMap()"></button><button id="mapBtn" onclick="showMap()">Mapa</button></div>
 </div></section>
-<section class="panel" id="plan"></section>
+<section id="find"><button class="locate" onclick="showMap(true)">Gde mi je najbliža menza?</button></section>
 <details class="panel" id="food">
 <summary><b id="menuTitle">Jelovnik</b><span id="menuDate"></span></summary>
 <nav id="week" aria-label="Sedam dana"></nav>
