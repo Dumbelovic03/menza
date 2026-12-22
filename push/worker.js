@@ -23,6 +23,31 @@ export function due(date){
  if(+day===last-3)list.push('expiry')
  if(list.length)return {list,tag:[year,month,day].join('-')}
 }
+// Keep the same signing identity across deploys and concurrent first requests.
+let ready
+async function setup(env){
+ const db=env.DB
+ await db.prepare(`CREATE TABLE IF NOT EXISTS subscriptions(
+ id INTEGER PRIMARY KEY, endpoint TEXT UNIQUE NOT NULL,
+ auth TEXT NOT NULL, p256dh TEXT NOT NULL, choices TEXT NOT NULL,
+ last_sent TEXT NOT NULL DEFAULT ''
+);`).run()
+ if(env.VAPID_PRIVATE_KEY && env.VAPID_PUBLIC_KEY)
+  return {publicKey:env.VAPID_PUBLIC_KEY,privateKey:env.VAPID_PRIVATE_KEY}
+ await db.prepare('CREATE TABLE IF NOT EXISTS identity_keys (id INTEGER PRIMARY KEY, publicKey TEXT, privateKey TEXT)').run()
+ const read=()=>db.prepare('SELECT publicKey,privateKey FROM identity_keys WHERE id=1').first()
+ const saved=await read()
+ if(saved)return saved
+ const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+ const {d}=await crypto.subtle.exportKey('jwk',pair.privateKey)
+ const raw=await crypto.subtle.exportKey('raw',pair.publicKey)
+ const pub=btoa(String.fromCharCode(...new Uint8Array(raw))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+ await db.prepare('INSERT OR IGNORE INTO identity_keys VALUES (1,?,?)').bind(pub,d).run()
+ return read()
+}
+function identity(env){
+ return ready??=setup(env).catch(e=>{ready=undefined;throw e})
+}
 export default {
  async fetch(req,env){
   if(req.headers.get('Origin')!==env.ORIGIN)return new Response(null,{status:403})
@@ -30,12 +55,13 @@ export default {
   const response=(status=204,body=null)=>new Response(body,{status,headers})
   if(req.method==='OPTIONS')return response()
   const path=new URL(req.url).pathname
-  if(path==='/key'&&req.method==='GET')return response(200,env.VAPID_PUBLIC_KEY)
+  if(path==='/key'&&req.method==='GET')return response(200,(await identity(env)).publicKey)
   if(path!=='/subscription'||req.method!=='POST')return response(404)
   if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||Infinity)>4096)return response(400)
   const {subscription:s,ids}=await req.json().catch(()=>null)||{}
   if(!Array.isArray(ids)||ids.length>3||!ids.every(id=>Object.hasOwn(messages,id))||!validEndpoint(s?.endpoint)||
     !/^[\w-]{22}$/.test(s?.keys?.auth)||!/^[\w-]{87}$/.test(s?.keys?.p256dh))return response(400)
+  await identity(env)
   if(!ids.length){
    await env.DB.prepare('DELETE FROM subscriptions WHERE endpoint=? AND auth=?').bind(s.endpoint,s.keys.auth).run()
   }else{
@@ -48,7 +74,7 @@ export default {
  async scheduled(event,env){
   const job=due(new Date(event.scheduledTime))
   if(!job)return
-  const vapid={subject:env.VAPID_SUBJECT,publicKey:env.VAPID_PUBLIC_KEY,privateKey:env.VAPID_PRIVATE_KEY}
+  const vapid={subject:env.VAPID_SUBJECT||env.ORIGIN,...await identity(env)}
   let after=0
   for(;;){
    const {results}=await env.DB.prepare('SELECT * FROM subscriptions WHERE id>? AND last_sent<>? ORDER BY id LIMIT 20').bind(after,job.tag).all()
@@ -72,3 +98,4 @@ export default {
   }
  }
 }
+
