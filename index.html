@@ -13,8 +13,18 @@
 <script async src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script defer src="menu.js"></script><script defer src="restaurants.js?v=31"></script>
 <script defer src="mapa.js?v=4"></script><script defer src="sc.js?v=6"></script><script defer src="menzza.js?v=6"></script>
+<style>
+#menzza-logo{font:inherit;letter-spacing:inherit;gap:inherit;border:0;padding:0;background:none;box-shadow:none;transform:none}
+#menzza-logo.jumping img{position:relative;z-index:1001;animation:none;pointer-events:none;filter:drop-shadow(0 5px 6px #10174430)}
+#logo-speech{position:fixed;z-index:1002;left:50%;top:calc(52% - 53px);transform:translate(-50%,-100%);pointer-events:none;width:max-content;max-width:92vw;text-align:center;font-size:16px;font-weight:800;color:var(--paper);background:var(--blue);padding:12px 17px;border-radius:18px;box-shadow:0 5px 20px #10174430}
+#logo-speech:empty{padding:0}
+#logo-speech:not(:empty)::after{content:"";position:absolute;left:50%;bottom:-6px;width:14px;height:14px;background:inherit;transform:translateX(-50%) rotate(45deg)}
+@media(prefers-reduced-motion:reduce){#logo-speech{top:90px;transform:translateX(-50%)}#logo-speech::after{display:none}}
+</style>
+<script defer src="logo.js"></script>
 </head><body>
-<header><strong><img src="bowl.svg?v=3" alt="">Menzza</strong>
+<div id="logo-speech" role="status"></div>
+<header><strong><button id="menzza-logo" type="button" aria-label="Menzza – šta kaže činija?"><img src="bowl.svg?v=3" alt="">Menzza</button></strong>
 <button id="place" onclick="choose()"></button>
 <button id="guide" aria-label="Kako radi Menzza?" title="Kako radi Menzza?" onclick="showGuide()"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.2c-1 .8-2 1-2 2.5M12 17h.01"/></svg></button>
 <button id="settings" title="Promeni temu" aria-label="Tema" onclick="settingsDialog()"></button></header>
