@@ -19,7 +19,7 @@ function dialog(title,html,close=true){
  modal.innerHTML='<div class="row"><h2 id="heading">'+title+'</h2>'+(close?'<button class="close" aria-label="Zatvori" onclick="modal.close()">'+icon('M5 5l14 14M5 19 19 5')+'</button>':'')+'</div>'+html+'<p role="alert" id="error"></p>'
  if(!modal.open)modal.showModal()
 }
-modal.oncancel=e=>{if(state.place==null)e.preventDefault()}
+modal.oncancel=e=>{if(state.place==null && !$('geo'))e.preventDefault()}
 function theme(){document.documentElement.classList.toggle('dark',state.theme===2||(!state.theme&&system.matches))}
 system.onchange=theme
 function notify(message,revert=false){
@@ -39,7 +39,7 @@ function save(message){
 }
 function restore(){state=undo;save();notify('Promena je poništena.')}
 function choose(){
- dialog('Izaberi menzu','<p>Zapamtićemo izbor na ovom uređaju. Možeš ga promeniti u vrhu stranice.</p><div id="picker">'+locations.map(([name],i)=>'<button onclick="pick('+i+')">'+(name==='Lola'?'Lola · Kralj Aleksandar I':name)+'</button>').join('')+'</div>',state.place!=null)
+ dialog('Izaberi menzu','<button class="wide locate" onclick="showMap(true)">Gde mi je najbliža menza?</button><p>Zapamtićemo izbor na ovom uređaju. Možeš ga promeniti u vrhu stranice.</p><div id="picker">'+locations.map(([name],i)=>'<button onclick="pick('+i+')">'+(name==='Lola'?'Lola · Kralj Aleksandar I':name)+'</button>').join('')+'</div>',state.place!=null)
 }
 function pick(id){state.place=id;manual=null;save()}
 function settingsDialog(){
@@ -49,19 +49,33 @@ function settingsDialog(){
 function edit(){
  const d=now(),dates=[d]
  if(d.getDate()>=27)dates.push(new Date(d.getFullYear(),d.getMonth()+1,1))
- dialog('Izmeni stanje','<p>Unesi koliko ti je ostalo na kartici. Podaci se čuvaju u ovom pregledaču.</p><form id="entry"><label>Mesec<select id="period">'+dates.map((dt,i)=>'<option value="'+i+'">'+cap(format(dt,{month:'long',year:'numeric'}))+'</option>').join('')+'</select></label><div class="counts">'+meals.map((m,i)=>'<label>'+m+'<input id="n'+i+'" type="number" inputmode="numeric" min="0" required></label>').join('')+'</div><label>Novac na kartici (RSD)<input id="cash" type="number" min="0" max="9999999" step="0.01" inputmode="decimal" required value="'+state.money+'"></label><button class="primary wide">Sačuvaj stanje</button></form>')
- const selected=()=>dates[+$('period').value]
- const inputs=meals.map((_,i)=>$('n'+i))
- function populate(){
-  const dt=selected(),c=state.months[month(dt)]
-  inputs.forEach((el,i)=>{el.value=c?.[i]??0;el.max=lastDay(dt)})
+ const drafts=dates.map(dt=>[...(state.months[month(dt)]||[0,0,0])])
+ let cash=state.money,period=0
+ dialog('Izmeni stanje','<p>Prepiši stanje sa kartice. Izmene važe samo na ovom uređaju.</p>'+
+  (dates.length>1?'<select id="period" aria-label="Mesec">'+dates.map((dt,i)=>'<option value="'+i+'">'+cap(format(dt,{month:'long',year:'numeric'}))+'</option>').join('')+'</select>':'')+
+  meals.map((m,i)=>'<div class="step"><span>'+m+'</span><button aria-label="Oduzmi · '+m+'" data-step="-1" data-id="'+i+'">−</button><output id="v'+i+'"></output><button aria-label="Dodaj · '+m+'" data-step="1" data-id="'+i+'">+</button><button data-step="10" data-id="'+i+'" aria-label="Dodaj 10 · '+m+'">+10</button></div>').join('')+
+  '<div class="row money"><b>Na kartici</b><output id="amount"></output></div><div class="cashSteps">'+[-100,-10,-1,1,10,100].map(n=>'<button data-step="'+n+'" data-id="3">'+(n>0?'+':'')+n+'</button>').join('')+'</div><div class="row extras"><button data-id="3" data-step="0">Na nulu</button><button data-id="3" data-step="1000">+1.000 RSD</button></div><button class="wide primary" id="apply">Sačuvaj stanje</button>')
+ const buttons=modal.querySelectorAll('[data-step]')
+ function paint(){
+  drafts[period].forEach((n,i)=>$('v'+i).textContent=n)
+  $('amount').textContent=rsd(cash)
+  buttons.forEach(b=>{
+   const i=+b.dataset.id,n=+b.dataset.step
+   b.disabled=i===3?(n<=0&&cash===0):drafts[period][i]+n<0||drafts[period][i]+n>lastDay(dates[period])
+  })
  }
- populate();$('period').onchange=populate
- $('entry').onsubmit=e=>{
-  e.preventDefault()
+ buttons.forEach(b=>b.onclick=()=>{
+  const i=+b.dataset.id,n=+b.dataset.step
+  if(i===3)cash=n?Math.max(0,Math.round((cash+n)*100)/100):0
+  else drafts[period][i]+=n
+  paint()
+ })
+ if($('period'))$('period').onchange=()=>{period=+$('period').value;paint()}
+ paint()
+ $('apply').onclick=()=>{
   if(month(d)!==month(now())){modal.close();render();return}
-  state.months[month(selected())]=inputs.map(el=>+el.value)
-  state.money=+$('cash').value;state.known=true
+  dates.forEach((dt,i)=>{if(i===period||drafts[i].some(Boolean)||state.months[month(dt)])state.months[month(dt)]=drafts[i]})
+  state.money=cash;state.known=true
   save('Stanje sačuvano')
  }
 }
@@ -73,8 +87,6 @@ function useMeal(i){
  if(!c)return edit()
  if(!c[i])return
  c[i]--
- if(state.used?.day!==stamp)state.used={day:stamp,items:[0,0,0]}
- state.used.items[i]++
  save(meals[i]+' −1 · Ostalo '+c[i])
 }
 const timetable=()=>state.hours?.[state.place]||regular(state.place)
@@ -115,18 +127,14 @@ function showHours(d,next){
  $('schedule').innerHTML=timetable()[dayType(d)].map((s,i)=>'<div class="row '+(next?.i===i&&!next.n?'current':'')+'"><span>'+mealIcons[i]+meals[i]+'</span><b>'+(!s&&i===2&&dayType(d)&&timetable()[dayType(d)][1]?'Paket uz ručak':range(s))+'</b></div>').join('')
 }
 function showCard(d){
- const counts=state.months[month(d)],left=lastDay(d)-d.getDate()+1
- const used=state.used?.day===stamp?state.used.items:[0,0,0]
+ const counts=state.months[month(d)]
  $('counters').innerHTML=meals.map((m,i)=>'<div>'+mealIcons[i]+m+'<b>'+(counts?.[i]??'–')+'</b><button aria-label="Skini jedan obrok · '+m+'" '+(counts?.[i]?'':'disabled')+' onclick="useMeal('+i+')">−1</button></div>').join('')
  $('cashLeft').textContent=state.known?rsd(state.money):'– RSD'
  $('edit').textContent=counts?'Izmeni stanje':'Unesi stanje'
- $('plan').innerHTML=counts?'<div class="row"><h2>Do kraja meseca</h2><b>'+left+(left===1?' dan':' dana')+'</b></div><p>Za po jedan obrok dnevno, uključujući danas. Već skinuti današnji obroci su uračunati.</p>'+counts.map((c,i)=>{
-  const delta=c-left+(used[i]?1:0)
-  return '<div class="row forecast"><span>'+meals[i]+'</span><b>'+(delta===0?'Tačno dovoljno':delta>0?'Višak '+delta:'Nedostaje '+(-delta))+'</b></div>'
- }).join(''):'<h2>Pametna potrošnja</h2><p>Unesi stanje kartice da vidiš koliko će ti obroka nedostajati ili ostati do kraja meseca.</p>'
+
 }
 function showMenu(d,next){
- if(!manual)manual=null
+ 
  const {n,i}=manual||next||{n:0,i:1}
  const dt=at(d,n)
  $('menuTitle').textContent='Jelovnik · '+meals[i].toLowerCase()
