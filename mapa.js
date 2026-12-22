@@ -13,7 +13,7 @@ function showMap(locate=false){
  position=null
  userMarker=null
  const initial=state.place==null
- dialog('Mapa menzi','<button class="locate" id="near" onclick="nearest()">Gde mi je najbliža menza?</button><p id="geo">Udaljenost je vazdušnom linijom. Lokacija se ne čuva.</p><div id="info"></div><div id="map"></div><div id="places"></div>')
+ dialog('Mapa menzi','<button class="locate" id="near" onclick="nearest()">Gde mi je najbliža menza?</button><p id="geo"></p><div id="info"></div><div id="map"></div><div id="places"></div>')
  const box=$('map')
  if(window.L){
   map=L.map(box,{scrollWheelZoom:false}).fitBounds(locations.map((_,id)=>coords(id)),{padding:[18,18]})
@@ -34,7 +34,7 @@ function mapList(){
  $('places').innerHTML=items.sort((a,b)=>a.km-b.km).map(({name,id,km})=>'<button class="row wide" onclick="mapInfo('+id+',true)"><span>'+(id+1)+'. '+name+'</span>'+(position?km.toFixed(1)+' km':'↗')+'</button>').join('')
 }
 function mapInfo(id,pan=false){
- if(!position){stopFix();$("geo").textContent="Izabrana menza · lokacija nije korišćena."}
+ if(!position){stopFix();$("geo").textContent=""}
  const [name,address]=locations[id]
  if(map){
   markers.forEach((m,i)=>m.getElement().classList.toggle('selected',i===id))
@@ -55,7 +55,7 @@ function nearest(){
  }
  let best,watch,timeout,done=false
  btn.textContent='Tražim lokaciju…';btn.disabled=true
- node.textContent='Dozvoli preciznu lokaciju. Ne čuvamo je.'
+ node.textContent=''
  stopFix=()=>{
   if(done)return
   done=true;clearTimeout(timeout)
@@ -67,7 +67,7 @@ function nearest(){
   stopFix()
   if(!modal.open||!node.isConnected)return
   if(!best||best.coords.accuracy>1500){
-   node.textContent=error?.code===1?'Lokacija je isključena. Dozvoli pristup u podešavanjima sajta ili izaberi menzu ručno.':'Lokacija nije dovoljno precizna. Pokušaj ponovo napolju ili izaberi menzu sa liste.'
+   node.textContent=error?.code===1?'Lokacija nije dostupna. Izaberi menzu sa liste.':'Lokacija nije dovoljno precizna. Pokušaj ponovo napolju ili izaberi menzu sa liste.'
    return
   }
   const {latitude,longitude,accuracy}=best.coords

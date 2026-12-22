@@ -4,14 +4,14 @@ const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="c
 const pin=icon('M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0')
 const down=icon('M6 9l6 6 6-6')
 const mealIcons=[icon('M3 9h14v5q0 6-7 6t-7-6zM17 10h2a3 3 0 1 1 0 6h-2M7 3v2m5-2v2'),icon('M2 11h20q-1 9-10 9T2 11M6 7l3-4m2 4 3-4m2 4 3-4'),icon('M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z')]
-$('settings').innerHTML=icon('M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0')
+const sun=icon('M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0')
 const key='menza.bg.v1',system=matchMedia('(prefers-color-scheme: dark)')
 function read(){return JSON.parse(localStorage.getItem(key))||{theme:0,rate:0,months:{},money:0}}
 let state=read(),manual=null,undo,timer,stamp
 const now=()=>new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Belgrade'}))
 const month=d=>d.getFullYear()+'-'+(d.getMonth()+1)
 
-const rsd=n=>n.toLocaleString('sr-Latn-RS')+' RSD'
+const rsd=n=>n.toLocaleString('sr-Latn-RS',{minimumFractionDigits:Number.isInteger(n)?0:2})+' RSD'
 const format=(date,options)=>date.toLocaleDateString('sr-Latn-RS',options)
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1)
 const modal=$('modal')
@@ -20,7 +20,7 @@ function dialog(title,html,close=true){
  if(!modal.open)modal.showModal()
 }
 modal.oncancel=e=>{if(state.place==null && !$('geo'))e.preventDefault()}
-function theme(){document.documentElement.classList.toggle('dark',state.theme===2||(!state.theme&&system.matches))}
+function theme(){document.documentElement.classList.toggle('dark',state.theme===2||(!state.theme&&system.matches));$('settings').innerHTML=document.documentElement.classList.contains('dark')?sun:mealIcons[2]}
 system.onchange=theme
 function notify(message,revert=false){
  if(modal.open){$('error').textContent=message;return}
@@ -39,43 +39,47 @@ function save(message){
 }
 function restore(){state=undo;save();notify('Promena je poništena.')}
 function choose(){
- dialog('Izaberi menzu','<button class="wide locate" onclick="showMap(true)">Gde mi je najbliža menza?</button><p>Zapamtićemo izbor na ovom uređaju. Možeš ga promeniti u vrhu stranice.</p><div id="picker">'+locations.map(([name],i)=>'<button onclick="pick('+i+')">'+(name==='Lola'?'Lola · Kralj Aleksandar I':name)+'</button>').join('')+'</div>',state.place!=null)
+ dialog('Izaberi menzu','<img class="welcome" src="bowl.svg?v=3" alt=""><button class="wide locate"  onclick="showMap(true)">Gde mi je najbliža menza?</button><p>Zapamtićemo izbor na ovom uređaju. Možeš ga promeniti u vrhu stranice.</p><div id="picker">'+locations.map(([name],i)=>'<button onclick="pick('+i+')">'+(name==='Lola'?'Lola · Kralj Aleksandar I':name)+'</button>').join('')+'</div>',state.place!=null)
 }
 function pick(id){state.place=id;manual=null;save()}
 function settingsDialog(){
- dialog('Tema','<label>Izgled aplikacije<select id="theme">'+['Prema uređaju','Svetla','Tamna'].map((x,i)=>'<option value="'+i+'" '+(i===state.theme?'selected':'')+'>'+x+'</option>').join('')+'</select></label><button class="primary wide" id="apply">Sačuvaj</button>')
- $('apply').onclick=()=>{state.theme=+$('theme').value;save()}
+ dialog('Izgled aplikacije','<div id="themes">'+['Prema uređaju','Svetla','Tamna'].map((t,i)=>'<button aria-pressed="'+(state.theme===i)+'" onclick="state.theme='+i+';save()">'+[icon('M3 4h18v13H3zM9 21h6m-3-4v4'),sun,mealIcons[2]][i]+t+(state.theme===i?' ✓':'')+'</button>').join('')+'</div>')
 }
 function edit(){
  const d=now(),dates=[d]
  if(d.getDate()>=27)dates.push(new Date(d.getFullYear(),d.getMonth()+1,1))
  const drafts=dates.map(dt=>[...(state.months[month(dt)]||[0,0,0])])
- let cash=state.money,period=0
- dialog('Izmeni stanje','<p>Prepiši stanje sa kartice. Izmene važe samo na ovom uređaju.</p>'+
+ let period=0
+ dialog('Izmeni stanje','<p>Koliko obroka ti je ostalo?</p>'+
   (dates.length>1?'<select id="period" aria-label="Mesec">'+dates.map((dt,i)=>'<option value="'+i+'">'+cap(format(dt,{month:'long',year:'numeric'}))+'</option>').join('')+'</select>':'')+
   meals.map((m,i)=>'<div class="step"><span>'+m+'</span><button aria-label="Oduzmi · '+m+'" data-step="-1" data-id="'+i+'">−</button><output id="v'+i+'"></output><button aria-label="Dodaj · '+m+'" data-step="1" data-id="'+i+'">+</button><button data-step="10" data-id="'+i+'" aria-label="Dodaj 10 · '+m+'">+10</button></div>').join('')+
-  '<div class="row money"><b>Na kartici</b><output id="amount"></output></div><div class="cashSteps">'+[-100,-10,-1,1,10,100].map(n=>'<button data-step="'+n+'" data-id="3">'+(n>0?'+':'')+n+'</button>').join('')+'</div><div class="row extras"><button data-id="3" data-step="0">Na nulu</button><button data-id="3" data-step="1000">+1.000 RSD</button></div><button class="wide primary" id="apply">Sačuvaj stanje</button>')
+  '<label class="money">Na kartici (RSD)<input id="amount" inputmode="decimal" maxlength="12" placeholder="0" value="'+(state.known?String(state.money).replace('.',','):'')+'"></label><button class="wide primary" id="apply">Sačuvaj stanje</button>')
+ $('amount').onfocus=()=> $('amount').select()
+ $('amount').onkeydown=e=>{if(e.key==='Enter')$('apply').click()}
  const buttons=modal.querySelectorAll('[data-step]')
  function paint(){
   drafts[period].forEach((n,i)=>$('v'+i).textContent=n)
-  $('amount').textContent=rsd(cash)
+
   buttons.forEach(b=>{
    const i=+b.dataset.id,n=+b.dataset.step
-   b.disabled=i===3?(n<=0&&cash===0):drafts[period][i]+n<0||drafts[period][i]+n>lastDay(dates[period])
+   b.disabled=drafts[period][i]+n<0||drafts[period][i]+n>lastDay(dates[period])
   })
  }
  buttons.forEach(b=>b.onclick=()=>{
   const i=+b.dataset.id,n=+b.dataset.step
-  if(i===3)cash=n?Math.max(0,Math.round((cash+n)*100)/100):0
-  else drafts[period][i]+=n
+  drafts[period][i]+=n
   paint()
  })
  if($('period'))$('period').onchange=()=>{period=+$('period').value;paint()}
  paint()
  $('apply').onclick=()=>{
   if(month(d)!==month(now())){modal.close();render();return}
+  const raw=$('amount').value.trim()
+  if(raw&&!/^\d{1,9}([.,]\d{1,2})?$/.test(raw)){
+   notify('Unesi iznos bez razmaka, npr. 1250 ili 1250,50.');$('amount').focus();return
+  }
   dates.forEach((dt,i)=>{if(i===period||drafts[i].some(Boolean)||state.months[month(dt)])state.months[month(dt)]=drafts[i]})
-  state.money=cash;state.known=true
+  state.money=Number(raw.replace(',','.'));state.known=!!raw
   save('Stanje sačuvano')
  }
 }
@@ -87,7 +91,7 @@ function useMeal(i){
  if(!c)return edit()
  if(!c[i])return
  c[i]--
- save(meals[i]+' −1 · Ostalo '+c[i])
+ save(meals[i]+' −1 · Ostalo '+c[i]);$('counters').children[i].querySelector('b').classList.add('pop')
 }
 const timetable=()=>state.hours?.[state.place]||regular(state.place)
 const range=s=>s?time(s[0])+'–'+time(s[1]):'Nema podele'
@@ -128,30 +132,57 @@ function showHours(d,next){
 }
 function showCard(d){
  const counts=state.months[month(d)]
- $('counters').innerHTML=meals.map((m,i)=>'<div>'+mealIcons[i]+m+'<b>'+(counts?.[i]??'–')+'</b><button aria-label="Skini jedan obrok · '+m+'" '+(counts?.[i]?'':'disabled')+' onclick="useMeal('+i+')">−1</button></div>').join('')
+ $('counters').innerHTML=meals.map((m,i)=>'<div><span>'+mealIcons[i]+m+'</span><b>'+(counts?.[i]??'–')+'</b><button aria-label="Skini jedan obrok · '+m+'" '+(counts?.[i]?'':'disabled')+' onclick="useMeal('+i+')">−1</button></div>').join('')
  $('cashLeft').textContent=state.known?rsd(state.money):'– RSD'
- $('edit').textContent=counts?'Izmeni stanje':'Unesi stanje'
+ $('edit').innerHTML=icon('M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4')+(counts?'Izmeni stanje':'Unesi stanje')
 
 }
 function showMenu(d,next){
  
  const {n,i}=manual||next||{n:0,i:1}
  const dt=at(d,n)
- $('menuTitle').textContent='Jelovnik · '+meals[i].toLowerCase()
+ const auto=!manual&&next
+ $('auto').textContent=next?'Vrati na '+meals[next.i].toLowerCase().replace('večera','večeru'):'Prati vreme'
+ $('menuTitle').textContent=auto?(next.active?'U toku':'Sledi')+' · '+meals[i].toLowerCase():meals[i]
+ $('auto').hidden=!manual
+ $('tabs').style.setProperty('--index',i)
+ 
  $('menuDate').textContent=(n===0?'Danas':n===1?'Sutra':week[dt.getDay()])+' · '+format(dt,{day:'numeric',month:'short'})
+ const selection=dateKey(dt)+'/'+i+'/'+n
+ if($('tabs').dataset.selection!==selection){
+ $('tabs').dataset.selection=selection
  $('week').innerHTML=Array.from({length:7},(_,j)=>{const day=at(d,j)
  return '<button class="'+(j===n?'on':'')+'" onclick="browse('+j+','+i+')">'+(j?week[day.getDay()]:'Danas')+'<b>'+day.getDate()+'</b></button>'
  }).join('')
- $('tabs').innerHTML=meals.map((m,j)=>'<button class="'+(i===j?'on':'')+'" onclick="browse('+n+','+j+')">'+m+'</button>').join('')
+ $('tabs').innerHTML=meals.map((m,j)=>'<button aria-pressed="'+(i===j)+'" class="'+(i===j?'on':'')+'" onclick="browse('+n+','+j+')">'+mealIcons[j]+m+'</button>').join('')
+ }
  const slots=slotsFor(dt)
- $('availability').textContent=slots[i]?range(slots[i]):i===2&&packFor(dt)?'Suva večera uz ručak':'Nema termina u izabranoj menzi. Prikazan je opšti plan.'
- $('list').innerHTML=dayMenu(dt)[i].split('|').map((s,j)=>{
+ $('availability').textContent=slots[i]?(periodFor(dt)||state.hours?.[state.place]?'':'oko ')+range(slots[i]):i===2&&packFor(dt)?'Suva večera uz ručak':'Bez termina · opšti plan'
+ const data=dayMenu(dt)[i],current=dateKey(dt)+'/'+i+'/'+data
+ if(lastMenu===current)return
+ lastMenu=current
+ $('list').classList.remove('expanded')
+ $('list').innerHTML=data.split('|').map((s,j)=>{
   const [dish,extra]=s.replace('+','').split('/')
-  return '<div class="dish"><span>'+String(j+1).padStart(2,'0')+'</span><div>'+dish+(extra?'<p>'+extra+'</p>':'')+'</div>'+(s.endsWith('+')?'<em>Posno</em>':'')+'</div>'
+  return '<div class="dish"><span>'+String(j+1)+'</span><div>'+dish+(extra?'<p>'+extra+'</p>':'')+'</div>'+(s.endsWith('+')?'<em>Posno</em>':'')+'</div>'
  }).join('')
+ updateMore()
 }
-function browse(n,i){manual={n,i};showMenu(now())}
-$('food').ontoggle=()=>{if(!$('food').open){manual=null;refresh()}}
+let lastMenu=''
+function updateMore(){
+ const open=$('list').classList.contains('expanded')
+ $('more').hidden=$('list').children.length<=3
+ $('more').setAttribute('aria-expanded',open)
+ $('more').innerHTML=(open?'Prikaži manje':'Sva jela ('+$('list').children.length+')')+down
+}
+function expandMenu(){$('list').classList.toggle('expanded');updateMore()}
+function toggleWeek(){$('week').hidden=!$('week').hidden;$('dateToggle').setAttribute('aria-expanded',!$('week').hidden)}
+function followTime(){manual=null;refresh()}
+function browse(n,i){
+ manual={n,i}
+ if(!$('week').hidden)toggleWeek()
+ showMenu(now())
+}
 function refresh(){
  const d=now()
  if(stamp!==dateKey(d)){manual=null;stamp=dateKey(d);showCard(d)}
@@ -161,7 +192,7 @@ function refresh(){
 }
 function render(){
  theme()
- $('place').innerHTML=pin+(locations[state.place]?.[0]||'Izaberi menzu')+down
+ $('place').innerHTML=pin+'<span>'+(locations[state.place]?.[0]||'Izaberi menzu')+'</span>'+down
  $('mapBtn').innerHTML=pin+'Mapa'
  stamp=dateKey(now());showCard(now());refresh()
 }

@@ -2,46 +2,53 @@
 <html lang="sr-Latn"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Menzza • Beograd</title><link rel="icon" href="bowl.svg?v=3">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="dashboard.css?v=31">
+<meta name="theme-color" content="#202778">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="dashboard.css?v=4">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
 <script async src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script defer src="menu.js"></script><script defer src="restaurants.js?v=31"></script>
-<script defer src="mapa.js?v=3"></script><script defer src="sc.js"></script><script defer src="menzza.js?v=31"></script>
+<script defer src="mapa.js?v=4"></script><script defer src="sc.js"></script><script defer src="menzza.js?v=4"></script>
 </head><body>
 <header><strong><img src="bowl.svg?v=3" alt="">Menzza</strong>
 <button id="place" onclick="choose()"></button>
-<button id="settings" aria-label="Tema" onclick="settingsDialog()"></button></header>
-<main class="dashboard">
+<button id="settings" title="Promeni temu" aria-label="Tema" onclick="settingsDialog()"></button></header>
+<main>
 <section id="card">
 <div class="row"><h2>Moji obroci</h2><button id="edit" onclick="edit()"></button></div>
-<div id="counters" class="counts"></div>
-<div class="row"><span>Na kartici</span><b id="cashLeft"></b></div>
+<div id="counters"></div>
+<div class="row balance"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h3"/></svg>Na kartici</span><b id="cashLeft"></b></div>
 </section>
-<section id="service" class="panel">
-<div id="hero"><div><small id="badge"></small><h1 id="headline"></h1><b id="sub"></b></div><img src="bowl.svg?v=3" alt=""></div>
-<div class="pad">
-<div class="row"><h2>Danas u menzi</h2><button onclick="editHours()">Satnica</button></div>
+<section id="food">
+<div class="row"><h1>Jelovnik</h1><button id="dateToggle" aria-expanded="false" aria-controls="week" onclick="toggleWeek()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span id="menuDate"></span>⌄</button></div>
+<nav id="week" aria-label="Sedam dana" hidden></nav>
+<div id="tabs"></div>
+<div class="row status"><b id="menuTitle"></b><span id="availability"></span></div>
+<button id="auto" onclick="followTime()" hidden>Prati vreme ↗</button>
+<div id="list"></div>
+<button id="more" onclick="expandMenu()" aria-expanded="false"></button>
+<p class="source"><span id="menuSource"></span> <a id="pdf" target="_blank" rel="noopener">Otvori PDF ↗</a></p>
+</section>
+<section id="service">
+<div class="row"><h2>Radno vreme</h2><button onclick="editHours()">Satnica</button></div>
+<div class="now"><span id="badge"></span><b id="headline"></b><span id="sub"></span></div>
 <div id="schedule"></div>
 <p class="check"><span id="verification"></span> <a id="sourceLink" target="_blank" rel="noopener">SC ↗</a></p>
 <a id="note" hidden target="_blank" rel="noopener"></a>
-<div class="row"><button id="address" onclick="showMap()"></button><button id="mapBtn" onclick="showMap()">Mapa</button></div>
-</div></section>
-<section id="find"><button class="locate" onclick="showMap(true)">Gde mi je najbliža menza?</button></section>
-<details class="panel" id="food">
-<summary><b id="menuTitle">Jelovnik</b><span id="menuDate"></span></summary>
-<nav id="week" aria-label="Sedam dana"></nav>
-<div id="tabs"></div>
-<p id="availability"></p><div id="list"></div>
-<p><span id="menuSource"></span> Ponuda može da se razlikuje. <a id="pdf" target="_blank" rel="noopener">Otvori PDF ↗</a></p>
-</details>
+<div class="row location"><button id="address" onclick="showMap()"></button><button id="mapBtn" onclick="showMap()">Mapa</button></div>
+</section>
+<button id="find" class="locate" onclick="showMap(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10l8 3 3 8z"/></svg>Gde mi je najbliža menza?<span>→</span></button>
+<footer class="row"><span id="syncState"></span><button id="sync" onclick="syncSC()">Osveži</button></footer>
 <details class="panel"><summary>Kako radi menza?</summary>
 <p>Okvirni termini su procene prema <a href="https://www.danubeogradu.rs/bg-adresar/studentski-restorani/">ranijim rasporedima</a>. Zavise od restorana, praznika i sezone. Proveri ih na licu mesta i izmeni pod „Satnica”.</p><p>Novac uplaćuješ na infokiosku ili blagajni. Za obroke koristiš studentsku karticu, a za pribor ti treba žeton sa blagajne restorana.</p>
 <p>Do 20. u mesecu kupuješ po 10, 20 ili 30 obroka. Od 21. možeš pojedinačno, a od 27. i za sledeći mesec. Kupljene obroke koristiš u bilo kojoj menzi do kraja meseca.</p>
 <p>Za studente sa prebivalištem u Beogradu ukupan mesečni broj obroka odgovara broju dana u mesecu. Samostalno biraš raspodelu.</p>
 <p>Vikendom se suva večera obično preuzima uz ručak. Proveri izmene pre odlaska.</p>
 <a href="https://www.sc.rs/restorani" target="_blank" rel="noopener">Studentski centar Beograd ↗</a></details>
-<footer class="row"><span id="syncState"></span><button id="sync" onclick="syncSC()">Osveži</button></footer></main>
+</main>
 <dialog id="modal" aria-labelledby="heading"></dialog>
 <div role="status" id="toast" hidden></div>
 </body></html>
