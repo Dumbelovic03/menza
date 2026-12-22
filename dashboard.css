@@ -91,3 +91,8 @@ dialog:has(#map){width:min(700px,96vw)}
 #find{padding:0;border:0}
 @media(max-width:760px){#find{order:0}.dashboard #service{order:0}}
 @media(max-width:380px){.step{grid-template-columns:1fr 40px 29px 40px 43px;font-size:13px;gap:3px}.cashSteps button{font-size:12px}}
+footer{grid-column:1/-1;order:5;color:var(--muted);font-size:12px}
+.check{font-size:12px;margin:9px 0}
+#note:not([hidden]){display:block;color:var(--rust);background:var(--peach);border-radius:12px;padding:10px;font-size:14px;margin:8px 0}
+#hero img{object-fit:contain}
+#card .counts button,#edit,#apply{touch-action:manipulation}

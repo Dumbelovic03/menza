@@ -3,11 +3,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Menzza • Beograd</title><link rel="icon" href="bowl.svg?v=3">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="dashboard.css?v=3">
+<link rel="stylesheet" href="dashboard.css?v=31">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
 <script async src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script defer src="menu.js"></script><script defer src="restaurants.js?v=3"></script>
-<script defer src="mapa.js?v=3"></script><script defer src="menzza.js"></script>
+<script defer src="menu.js"></script><script defer src="restaurants.js?v=31"></script>
+<script defer src="mapa.js?v=3"></script><script defer src="sc.js"></script><script defer src="menzza.js?v=31"></script>
 </head><body>
 <header><strong><img src="bowl.svg?v=3" alt="">Menzza</strong>
 <button id="place" onclick="choose()"></button>
@@ -23,6 +23,8 @@
 <div class="pad">
 <div class="row"><h2>Danas u menzi</h2><button onclick="editHours()">Satnica</button></div>
 <div id="schedule"></div>
+<p class="check"><span id="verification"></span> <a id="sourceLink" target="_blank" rel="noopener">SC ↗</a></p>
+<a id="note" hidden target="_blank" rel="noopener"></a>
 <div class="row"><button id="address" onclick="showMap()"></button><button id="mapBtn" onclick="showMap()">Mapa</button></div>
 </div></section>
 <section id="find"><button class="locate" onclick="showMap(true)">Gde mi je najbliža menza?</button></section>
@@ -31,7 +33,7 @@
 <nav id="week" aria-label="Sedam dana"></nav>
 <div id="tabs"></div>
 <p id="availability"></p><div id="list"></div>
-<p>Plan SC Beograd od 11. 6. 2026. Ponuda u izabranoj menzi može da se razlikuje. <a href="https://www.sc.rs/uploads/elovnik_od_08_06_2026_e5f71302e5.pdf?updated_at=2026-06-11T07%3A34%3A11.597Z" target="_blank" rel="noopener">Otvori PDF ↗</a></p>
+<p><span id="menuSource"></span> Ponuda može da se razlikuje. <a id="pdf" target="_blank" rel="noopener">Otvori PDF ↗</a></p>
 </details>
 <details class="panel"><summary>Kako radi menza?</summary>
 <p>Okvirni termini su procene prema <a href="https://www.danubeogradu.rs/bg-adresar/studentski-restorani/">ranijim rasporedima</a>. Zavise od restorana, praznika i sezone. Proveri ih na licu mesta i izmeni pod „Satnica”.</p><p>Novac uplaćuješ na infokiosku ili blagajni. Za obroke koristiš studentsku karticu, a za pribor ti treba žeton sa blagajne restorana.</p>
@@ -39,7 +41,7 @@
 <p>Za studente sa prebivalištem u Beogradu ukupan mesečni broj obroka odgovara broju dana u mesecu. Samostalno biraš raspodelu.</p>
 <p>Vikendom se suva večera obično preuzima uz ručak. Proveri izmene pre odlaska.</p>
 <a href="https://www.sc.rs/restorani" target="_blank" rel="noopener">Studentski centar Beograd ↗</a></details>
-</main>
+<footer class="row"><span id="syncState"></span><button id="sync" onclick="syncSC()">Osveži</button></footer></main>
 <dialog id="modal" aria-labelledby="heading"></dialog>
 <div role="status" id="toast" hidden></div>
 </body></html>

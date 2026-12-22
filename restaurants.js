@@ -28,10 +28,10 @@ function regular(id){
  return [weekday,weekend,weekend]
 }
 const dayType=d=>d.getDay()===6?1:d.getDay()===0?2:0
-function schedule(timetable,d){
+function schedule(timetable,d,resolve=date=>timetable[dayType(date)]){
  const minutes=d.getHours()*60+d.getMinutes()
  for(let n=0;n<=7;n++){
-  const date=at(d,n),hours=timetable[dayType(date)]
+  const date=at(d,n),hours=resolve(date)
   for(const [i,slot] of hours.entries()){
    if(!slot||(!n&&slot[1]<=minutes))continue
    return {i,n,slot,date,active:!n&&minutes>=slot[0],minutes}

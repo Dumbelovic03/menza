@@ -94,7 +94,7 @@ const range=s=>s?time(s[0])+'–'+time(s[1]):'Nema podele'
 function editHours(){
  const id=state.place,[name,, , ,phone]=locations[id]
  const slots=timetable()
- dialog(name+' · Satnica','<p>Početni termini su okvirni. Proveri ih u menzi pa ih prilagodi na ovom uređaju.'+(phone?' <a href="tel:'+phone+'">Pozovi '+phone+'</a>':'')+'</p><form id="hoursForm">'+['Ponedeljak – petak','Subota','Nedelja'].map((day,j)=>'<h3>'+day+'</h3>'+meals.map((m,i)=>{
+ dialog(name+' · Satnica','<p>Početni termini su okvirni. Objavljene izmene SC imaju prednost. Proveri ih u menzi pa ih prilagodi na ovom uređaju.'+(phone?' <a href="tel:'+phone+'">Pozovi '+phone+'</a>':'')+'</p><form id="hoursForm">'+['Ponedeljak – petak','Subota','Nedelja'].map((day,j)=>'<h3>'+day+'</h3>'+meals.map((m,i)=>{
   const slot=slots[j][i],tag=j+'-'+i
   return '<div class="slot"><label><input type="checkbox" id="on'+tag+'" '+(slot?'checked':'')+'>'+m+'</label>'+[0,1].map(k=>'<input aria-label="'+day+' '+m+(k?' do':' od')+'" type="time" id="t'+tag+k+'" value="'+time((slot||regular(11)[0][i])[k])+'">').join('')+'</div>'
  }).join('')).join('')+'<p>Isključi obrok ako ga menza ne služi. Za vikend se suva večera obično preuzima uz ručak.</p><button class="primary wide">Sačuvaj satnicu</button></form><button class="wide" id="resetHours">Vrati okvirne termine</button>')
@@ -119,12 +119,12 @@ function editHours(){
 }
 function showHours(d,next){
  const [name,address]=locations[state.place]
- const custom=state.hours?.[state.place]
+
  $('address').textContent=address+' ↗'
- $('badge').textContent=custom?'Moja satnica':'Okvirna satnica'
+ sources(d,next)
  $('headline').textContent=!next?'Nema termina':(next.active?'U toku · ':next.n===0?'Sledi · ':next.n===1?'Sutra · ':week[next.date.getDay()]+' · ')+meals[next.i].toLowerCase()
  $('sub').textContent=!next?name:next.active?'Još '+(next.slot[1]-next.minutes)+' min · do '+time(next.slot[1]):'Počinje u '+time(next.slot[0])
- $('schedule').innerHTML=timetable()[dayType(d)].map((s,i)=>'<div class="row '+(next?.i===i&&!next.n?'current':'')+'"><span>'+mealIcons[i]+meals[i]+'</span><b>'+(!s&&i===2&&dayType(d)&&timetable()[dayType(d)][1]?'Paket uz ručak':range(s))+'</b></div>').join('')
+ $('schedule').innerHTML=slotsFor(d).map((s,i)=>'<div class="row '+(next?.i===i&&!next.n?'current':'')+'"><span>'+mealIcons[i]+meals[i]+'</span><b>'+(!s&&i===2&&packFor(d)?'Paket uz ručak':range(s))+'</b></div>').join('')
 }
 function showCard(d){
  const counts=state.months[month(d)]
@@ -143,9 +143,9 @@ function showMenu(d,next){
  return '<button class="'+(j===n?'on':'')+'" onclick="browse('+j+','+i+')">'+(j?week[day.getDay()]:'Danas')+'<b>'+day.getDate()+'</b></button>'
  }).join('')
  $('tabs').innerHTML=meals.map((m,j)=>'<button class="'+(i===j?'on':'')+'" onclick="browse('+n+','+j+')">'+m+'</button>').join('')
- const slots=timetable()[dayType(dt)]
- $('availability').textContent=slots[i]?range(slots[i]):i===2&&dayType(dt)&&slots[1]?'Suva večera uz ručak':'Nema termina u izabranoj menzi. Prikazan je opšti plan.'
- $('list').innerHTML=menu[(dt.getDay()+6)%7][i].split('|').map((s,j)=>{
+ const slots=slotsFor(dt)
+ $('availability').textContent=slots[i]?range(slots[i]):i===2&&packFor(dt)?'Suva večera uz ručak':'Nema termina u izabranoj menzi. Prikazan je opšti plan.'
+ $('list').innerHTML=dayMenu(dt)[i].split('|').map((s,j)=>{
   const [dish,extra]=s.replace('+','').split('/')
   return '<div class="dish"><span>'+String(j+1).padStart(2,'0')+'</span><div>'+dish+(extra?'<p>'+extra+'</p>':'')+'</div>'+(s.endsWith('+')?'<em>Posno</em>':'')+'</div>'
  }).join('')
@@ -156,7 +156,7 @@ function refresh(){
  const d=now()
  if(stamp!==dateKey(d)){manual=null;stamp=dateKey(d);showCard(d)}
  if(state.place==null)return
- const next=schedule(timetable(),d)
+ const next=schedule(timetable(),d,slotsFor)
  showHours(d,next);showMenu(d,next)
 }
 function render(){
