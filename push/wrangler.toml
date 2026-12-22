@@ -1,0 +1,11 @@
+name = "menzza-push"
+main = "worker.js"
+compatibility_date = "2026-04-01"
+[vars]
+ORIGIN = "https://dumbelovic03.github.io"
+[triggers]
+crons = ["0 7,8 * * *"]
+[[d1_databases]]
+binding = "DB"
+database_name = "menzza-reminders"
+database_id = "REPLACE_WITH_D1_ID"

@@ -131,6 +131,7 @@ function showHours(d,next){
  $('schedule').innerHTML=slotsFor(d).map((s,i)=>'<div class="row '+(next?.i===i&&!next.n?'current':'')+'"><span>'+mealIcons[i]+meals[i]+'</span><b>'+(!s&&i===2&&packFor(d)?'Paket uz ručak':range(s))+'</b></div>').join('')
 }
 function showCard(d){
+ renderReminders()
  const counts=state.months[month(d)]
  $('counters').innerHTML=meals.map((m,i)=>'<div><span>'+mealIcons[i]+m+'</span><b>'+(counts?.[i]??'–')+'</b><button aria-label="Skini jedan obrok · '+m+'" '+(counts?.[i]?'':'disabled')+' onclick="useMeal('+i+')">−1</button></div>').join('')
  $('cashLeft').textContent=state.known?rsd(state.money):'– RSD'

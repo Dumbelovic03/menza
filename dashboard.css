@@ -40,3 +40,20 @@ dialog:has(#map){width:min(700px,96vw)}
  .welcome{width:60px}
 }
 @media(max-width:380px){.step{grid-template-columns:1fr 40px 29px 40px 43px;font-size:13px;gap:3px}}
+#bell{position:relative;flex:none;color:var(--blue);width:44px;box-shadow:var(--shadow)}
+#bell.unread:after{content:'';position:absolute;right:6px;top:6px;width:9px;height:9px;background:#ed233e;border:2px solid var(--paper);border-radius:50%}
+main:has(#alerts:not([hidden])){grid-template-areas:'alerts alerts' 'card food' 'find food' 'service food' 'footer footer' 'help help';grid-template-rows:auto auto auto 1fr auto auto}
+#alerts{grid-area:alerts;align-self:stretch}
+.alert{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;background:var(--paper);border:1px solid var(--line);border-left:4px solid #ed233e;border-radius:16px;gap:8px;animation:enter .2s ease}
+.alert+.alert{margin-top:7px}
+.alert p{margin:3px 0 0;font-size:13px}
+.alert button{font-size:20px;line-height:1}
+.reminder{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);margin:0;padding:15px 0;gap:8px;cursor:pointer}
+.reminder small{display:block;color:var(--muted);margin-top:3px;font-size:13px;font-weight:500}
+.reminder input{appearance:none;flex:none;width:48px;height:28px;padding:3px;margin:0;background:#8690ab;border:0;border-radius:20px;cursor:pointer}
+.reminder input:checked{background:#3644bd}
+.reminder input:before{content:'';display:block;width:22px;height:22px;background:white;border-radius:50%;transition:transform .2s}
+.reminder input:checked:before{transform:translateX(20px)}
+#delivery p,#pushHint{font-size:12px}
+@media(max-width:760px){#bell{width:40px}}
+@media(max-width:390px){header{gap:4px}strong{font-size:21px}strong img{width:33px}#place{padding-inline:6px}#place svg:first-child{display:none}}
