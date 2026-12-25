@@ -8,7 +8,8 @@
     'IDE HAS',
     'Cao Magii',
     'Nisam menzovao od vremena pa do sad',
-    'Stojane ides li u menzu'
+    'Stojane ides li u menzu',
+    'Menzzira me na maxx'
   ]
   let remaining = [], last, jump, timer, audio, output
   const duration = 3200
