@@ -17,8 +17,12 @@ plugins {
 
 abstract class SyncWebAssetsTask : DefaultTask() {
     @get:InputFiles
-    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val webFiles: ConfigurableFileCollection
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val vendorFiles: ConfigurableFileCollection
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
@@ -31,6 +35,13 @@ abstract class SyncWebAssetsTask : DefaultTask() {
         for (file in webFiles.files) {
             if (file.isFile) {
                 file.copyTo(File(dst, file.name), overwrite = true)
+            }
+        }
+        val vendorDst = File(dst, "vendor")
+        vendorDst.mkdirs()
+        for (file in vendorFiles.files) {
+            if (file.isFile) {
+                file.copyTo(File(vendorDst, file.name), overwrite = true)
             }
         }
     }
@@ -65,6 +76,7 @@ val bundledWebFiles = listOf(
     "style.css",
     "dashboard.css",
     "menu.js",
+    "menus.json",
     "restaurants.js",
     "mapa.js",
     "sc.js",
@@ -78,8 +90,17 @@ val bundledWebFiles = listOf(
     "menzza-maskable.png",
 ).map { File(webRoot, it) }.filter { it.isFile }
 
+val bundledVendorFiles = listOf(
+    "leaflet.css",
+    "leaflet.js",
+    "manrope.css",
+    "manrope-latin.woff2",
+    "manrope-latin-ext.woff2",
+).map { File(File(webRoot, "vendor"), it) }.filter { it.isFile }
+
 val syncWebAssets = tasks.register<SyncWebAssetsTask>("syncWebAssets") {
     webFiles.from(bundledWebFiles)
+    vendorFiles.from(bundledVendorFiles)
 }
 
 val syncAppIcon = tasks.register<SyncAppIconTask>("syncAppIcon") {
@@ -94,13 +115,18 @@ android {
         applicationId = "rs.menzza.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 11
+        versionName = "1.0.1"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 

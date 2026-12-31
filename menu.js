@@ -21,3 +21,28 @@ const menu=[
 'Kokošija supa|Gust pasulj sa junetinom|Prebranac/Vešalica|Bečka šnicla/Pomfrit, boranija sa jajima|Pileći batak i karabatak/Prženi krompir, dinstani kupus|Juneća šnicla u sosu od pečuraka/Rižoto sa spanaćem|Prženi oslić/Blitva sa krompirom|Sezonska salata i hleb/Desert — jabuka, krem blok ili sok',weekend],
 ['Mini margarin i med/Mleko, čaj, hleb|Omlet sa sirom/Jogurt, čaj, hleb|Šunka/Beli sir feta, bela kafa, čaj, hleb|Prženice/Beli sir, jogurt, čaj|Burek sa mesom/Jogurt|Riblja pašteta/50 g, sok, čaj, hleb+',
 'Goveđa supa|Prebranac/Panirani filet oslića|Pohovano pileće belo sa susamom/Pekarski krompir, sočivo|Juneći gulaš/Šareni rižoto od integralnog pirinča|Krmenadla/Pomfrit|Bečka šnicla/Pire, grašak|Špagete bolonjez|Sezonska salata i hleb/Desert — mlečna čokolada, žitni desert ili sok',weekend]]
+
+// SC Novi Sad, okvirni sedmodnevni jelovnik (SCNS ažurira 15-dnevni plan na scns.rs).
+const nsWeekend='Suvi obrok za večeru/Preuzima se uz ručak'
+const menuNS=[
+['Kifla i krem/Mleko ili čaj|Kajgana sa sirom/Jogurt, hleb|Stišnjena šunka/Sirni namaz, čaj, hleb|Burek sa mesom/Jogurt|Riblja pašteta/Čaj, hleb+',
+'Pileća supa|Pasulj sa kobasicom|Pohovani pileći file/Pire krompir|Juneći paprikaš/Testenina|Prženi oslić/Krompir salata+|Sezonska salata i hleb/Voće ili kolač',
+'Špagete bolonjez|Pileći batak/Pomfrit|Pohovani kačkavalj/Tartar sos|Pita sa sirom/Jogurt|Sezonska salata i hleb'],
+['Prženice/Beli sir, jogurt|Viršle/Senf, jogurt, hleb|Pašteta/Čaj, hleb|Burek sa sirom/Jogurt|Džem i margarin/Čaj, hleb+',
+'Čorba od povrća|Prebranac/Pljeskavica|Bečka šnicla/Pekarski krompir|Juneći gulaš/Rižoto|Pastrmka/Blitva sa krompirom+|Sezonska salata i hleb/Desert',
+'Lazanje/Kečap|Pileći medaljoni/Pomfrit|Musaka od krompira|Pica/Jogurt|Sezonska salata i hleb'],
+['Omlet sa šunkom/Jogurt, hleb|Krem sir i pecivo/Mleko ili čaj|Sardina/Čaj, hleb+|Kuvana jaja/Sir, jogurt, hleb',
+'Goveđa supa|Grašak sa piletinom|Ćevapi/Pomfrit, luk|Svinjska šnicla u saftu/Pire krompir|Panirani oslić/Rižoto+|Sezonska salata i hleb/Voće ili sok',
+'Gibanica sa sirom/Jogurt|Karađorđeva šnicla/Pekarski krompir|Makarone sa sirom/Jogurt|Pileća krilca/Prženi krompir|Sezonska salata i hleb'],
+['Burek sa mesom/Jogurt|Šunka i kačkavalj/Jogurt, hleb|Prženice/Sir, čaj|Med i margarin/Čaj, hleb+',
+'Paradajz čorba|Čorbast pasulj sa rebrima|Pohovano pileće belo/Rižoto sa povrćem|Sladak kupus sa junetinom|Lignje u kolutovima/Krompir+|Sezonska salata i hleb/Kolač ili voće',
+'Pljeskavica/Pomfrit|Bečka šnicla/Pire krompir|Pita sa krompirom/Sok+|Vešalica/Pomfrit|Sezonska salata i hleb'],
+['Kajgana/Jogurt, hleb|Pileća prsa/Sir, čaj, hleb|Riblja pašteta/Sok, hleb+|Burek sa sirom/Jogurt',
+'Riblja čorba+|Prebranac/Prženi oslić+|Pileći batak i karabatak/Pekarski krompir|Juneća šnicla/Testenina|Musaka od krompira|Sezonska salata i hleb/Desert',
+'Pohovani kačkavalj/Rižoto, tartar sos|Pileći file na žaru/Pomfrit|Pita sa jabukama/Sok+|Pica/Jogurt|Sezonska salata i hleb'],
+['Prženice/Jogurt|Omlet sa sirom/Čaj, hleb|Viršle/Senf, jogurt, hleb|Sardina/Čaj, hleb+',
+'Kokošija supa|Pasulj sa junetinom|Bečka šnicla/Pomfrit|Pileći batak/Rižoto|Prženi oslić/Blitva+|Sezonska salata i hleb/Desert',nsWeekend],
+['Kuvana jaja/Sir, jogurt, hleb|Šunka i trapist/Čaj, hleb|Burek sa mesom/Jogurt|Džem i margarin/Čaj, hleb+',
+'Goveđa supa|Pohovana piletina/Pekarski krompir|Juneći gulaš/Makarone|Svinjska krmenadla/Pire krompir|Špagete bolonjez|Sezonska salata i hleb/Desert',nsWeekend]]
+
+const MENUS_BY_CITY={bg:menu,ns:menuNS}

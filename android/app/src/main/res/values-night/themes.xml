@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Menzza" parent="android:Theme.DeviceDefault.NoActionBar">
-        <item name="android:statusBarColor">#161d69</item>
+        <item name="android:statusBarColor">#0c1022</item>
         <item name="android:navigationBarColor">#0c1022</item>
         <item name="android:windowBackground">#0c1022</item>
     </style>

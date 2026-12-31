@@ -4,7 +4,16 @@ const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="c
 const pin=icon('M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0')
 const down=icon('M6 9l6 6 6-6')
 const moon=icon('M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z')
-function showGuide(){dialog('Kako radi Menzza?', $('guideBody').innerHTML)}
+function showGuide(){
+ dialog('Kako radi Menzza?', $('guideBody').innerHTML)
+ const p=$('guidePurchase')
+ if(p)p.innerHTML='<b>Kupovina ('+currentCity().name+')</b> '+currentCity().guidePurchase
+ window.renderGuideNfcSection?.($('guideNfcSlot'))
+}
+function showCardProfile(){
+ if(window._openCardProfile)return window._openCardProfile()
+ dialog('Profil','<p>Prisloni studentsku karticu u Android aplikaciji da vidiš podatke profila i kartice.</p>')
+}
 const sun=icon('M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0')
 const mealIcons=[
  icon('M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 7V3m-3 3 3-3 3 3M4 9l2 2m14-2-2 2M2 14h1m18 0h1'),
@@ -12,129 +21,228 @@ const mealIcons=[
  icon('M19.5 16A9 9 0 0 1 8 4.5 9 9 0 1 0 19.5 16ZM17 2l1.2 3.8L22 7l-3.8 1.2L17 12l-1.2-3.8L12 7l3.8-1.2Z')
 ]
 const key='menza.bg.v1',system=matchMedia('(prefers-color-scheme: dark)')
-function read(){return JSON.parse(localStorage.getItem(key))||{theme:0,rate:0,months:{},money:0}}
-let state=read(),manual=null,undo,timer,stamp
-const now=()=>new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Belgrade'}))
-const month=d=>d.getFullYear()+'-'+(d.getMonth()+1)
-
-const rsd=n=>n.toLocaleString('sr-Latn-RS',{minimumFractionDigits:Number.isInteger(n)?0:2})+' RSD'
-const format=(date,options)=>date.toLocaleDateString('sr-Latn-RS',options)
-const cap=s=>s.charAt(0).toUpperCase()+s.slice(1)
-const modal=$('modal')
-function dialog(title,html,close=true){
- modal.innerHTML='<div class="row"><h2 id="heading">'+title+'</h2>'+(close?'<button class="close" aria-label="Zatvori" onclick="modal.close()">'+icon('M5 5l14 14M5 19 19 5')+'</button>':'')+'</div>'+html+'<p role="alert" id="error"></p>'
- if(!modal.open)modal.showModal()
+function read(){
+ let data=null
+ try{data=JSON.parse(localStorage.getItem(key))}catch{}
+ data=data&&typeof data==='object'?data:{theme:0,rate:0,months:{},money:0}
+ if(!data.months||typeof data.months!=='object')data.months={}
+ if(!CITIES[data.city])data.city='bg'
+ if(!data.places||typeof data.places!=='object')data.places=data.place!=null?{[data.city]:data.place}:{}
+ return data
 }
-modal.oncancel=e=>{if(state.place==null && !$('geo'))e.preventDefault()}
-function theme(){document.documentElement.classList.toggle('dark',state.theme===2||(!state.theme&&system.matches));$('settings').innerHTML=document.documentElement.classList.contains('dark')?sun:moon}
+let state=read(),manual=null,timer,stamp,lastScheduleHtml=''
+const bgClock=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Belgrade',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
+function now(){
+ const p={}
+ for(const x of bgClock.formatToParts(new Date()))if(x.type!=='literal')p[x.type]=Number(x.value)
+ return new Date(p.year,p.month-1,p.day,p.hour%24,p.minute,p.second)
+}
+const month=d=>d.getFullYear()+'-'+(d.getMonth()+1)
+const dateKey=d=>month(d)+'-'+d.getDate()
+const monthIndex=ym=>{const [y,m]=String(ym).split('-').map(Number);return Number.isFinite(y)&&Number.isFinite(m)?y*12+m-1:-1}
+function pruneMonths(d){
+ if(!state.months)return
+ const curIdx=d.getFullYear()*12+d.getMonth()
+ for(const k of Object.keys(state.months)){
+  const idx=monthIndex(k)
+  if(idx<0||idx<curIdx-2||idx>curIdx+2)delete state.months[k]
+ }
+}
+function resolveMonthCounts(d){
+ const curKey=month(d)
+ if(Array.isArray(state.months?.[curKey]))return state.months[curKey]
+ if(!state.known)return null
+ if(currentCity().carriesOver&&(!state.cardCity||state.cardCity===currentCityKey())){
+  const curIdx=d.getFullYear()*12+d.getMonth()
+  let bestIdx=-1,best=null
+  for(const [k,v] of Object.entries(state.months||{})){
+   const idx=monthIndex(k)
+   if(Array.isArray(v)&&idx>=0&&idx<curIdx&&idx>bestIdx){bestIdx=idx;best=v}
+  }
+  if(best)return best
+ }
+ return [0,0,0]
+}
+
+const rsdIntFmt=new Intl.NumberFormat('sr-Latn-RS',{maximumFractionDigits:0})
+const rsdDecFmt=new Intl.NumberFormat('sr-Latn-RS',{minimumFractionDigits:2,maximumFractionDigits:2})
+const menuDateFmt=new Intl.DateTimeFormat('sr-Latn-RS',{day:'numeric',month:'short'})
+const rsd=n=>(Number.isInteger(n)?rsdIntFmt:rsdDecFmt).format(n)+' RSD'
+const format=date=>menuDateFmt.format(date)
+const modal=$('modal')
+let closeTimer=null,weekTimer=null,toastHideTimer=null
+function closeModal(onDone){
+ if(!modal.open){onDone?.();return}
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+  modal.classList.remove('closing');modal.close();onDone?.();return
+ }
+ if(closeTimer)return
+ modal.classList.add('closing')
+ closeTimer=setTimeout(()=>{
+  closeTimer=null
+  modal.classList.remove('closing')
+  if(modal.open)modal.close()
+  onDone?.()
+ },210)
+}
+window.closeModal=closeModal
+function dialog(title,html,close=true){
+ if(closeTimer){clearTimeout(closeTimer);closeTimer=null}
+ const wasOpen=modal.open
+ modal.classList.remove('closing')
+ modal.innerHTML='<div class="row"><h2 id="heading">'+title+'</h2>'+(close?'<button class="close" aria-label="Zatvori" onclick="closeModal()">'+icon('M5 5l14 14M5 19 19 5')+'</button>':'')+'</div>'+html+'<p role="alert" id="error"></p>'
+ modal.scrollTop=0
+ if(!wasOpen){
+  modal.showModal()
+ }else{
+  modal.classList.remove('modal-swap')
+  void modal.offsetWidth
+  modal.classList.add('modal-swap')
+ }
+}
+modal.oncancel=e=>{
+ e.preventDefault()
+ if(state.place!=null && !$('nfcOnboard'))closeModal()
+}
+modal.addEventListener('click',e=>{
+ if(e.target===modal && state.place!=null && !$('nfcOnboard'))closeModal()
+})
+function theme(){
+ const isDark=state.theme===2||(!state.theme&&system.matches)
+ document.documentElement.classList.toggle('dark',isDark)
+ $('settings').innerHTML=isDark?sun:moon
+ window.MenzzaNFC?.syncSystemBars?.(isDark)
+}
 system.onchange=theme
-function notify(message,revert=false){
- if(modal.open){$('error').textContent=message;return}
- clearTimeout(timer)
- $('toast').hidden=false
- $('toast').innerHTML=message+(revert?' <button onclick="restore()">Poništi</button>':'')
- timer=setTimeout(()=>$('toast').hidden=true,8000)
+function hideToast(){
+ const t=$('toast')
+ if(t.hidden||t.classList.contains('closing'))return
+ t.classList.add('closing')
+ clearTimeout(toastHideTimer)
+ toastHideTimer=setTimeout(()=>{t.hidden=true;t.classList.remove('closing')},190)
+}
+function notify(message){
+ if(modal.open && !closeTimer && $('error')){$('error').textContent=message;return}
+ clearTimeout(timer);clearTimeout(toastHideTimer)
+ const t=$('toast')
+ t.classList.remove('closing')
+ t.hidden=false
+ t.textContent=message
+ t.classList.remove('toast-in')
+ void t.offsetWidth
+ t.classList.add('toast-in')
+ timer=setTimeout(hideToast,5000)
 }
 function save(message){
- if(message)undo=read()
  try{localStorage.setItem(key,JSON.stringify(state))}
  catch{state=read();notify('Čuvanje nije uspelo. Proveri prostor u pregledaču.');return}
- modal.close();render()
- if(message)notify(message,true)
- else $('toast').hidden=true
+ closeModal();render()
+ if(message)notify(message)
+ else hideToast()
  return true
 }
-function restore(){state=undo;save();notify('Promena je poništena.')}
-function choose(){
- dialog('Izaberi menzu','<img class="welcome" src="bowl.svg?v=3" alt=""><button class="wide locate"  onclick="showMap(true)">Gde mi je najbliža menza?</button><p>Zapamtićemo izbor na ovom uređaju. Možeš ga promeniti u vrhu stranice.</p><div id="picker">'+locations.map(([name],i)=>'<button onclick="pick('+i+')">'+name+'</button>').join('')+'</div>',state.place!=null)
+function switchCity(cityKey){
+ if(!CITIES[cityKey])return false
+ const changed=currentCityKey()!==cityKey
+ state.places??={}
+ if(state.place!=null)state.places[currentCityKey()]=state.place
+ state.city=cityKey
+ const locs=cityLocations(cityKey)
+ const savedPlace=state.places[cityKey]
+ state.place=Number.isInteger(savedPlace)&&locs[savedPlace]?savedPlace:0
+ state.places[cityKey]=state.place
+ manual=null
+ lastMenu=''
+ return changed
 }
-function pick(id){state.place=id;manual=null;save()}
+function choose(){showMap(true)}
+function pick(id,cityKey=currentCityKey()){
+ if(CITIES[cityKey]){
+  state.places??={}
+  if(state.place!=null)state.places[currentCityKey()]=state.place
+  state.city=cityKey
+ }
+ state.place=id
+ state.places??={}
+ state.places[currentCityKey()]=id
+ manual=null
+ lastMenu=''
+ save()
+ window.onMenzzaPlacePicked?.()
+}
 function settingsDialog(){
- dialog('Izgled aplikacije','<div id="themes">'+['Prema uređaju','Svetla','Tamna'].map((t,i)=>'<button aria-pressed="'+(state.theme===i)+'" onclick="state.theme='+i+';save()">'+[icon('M3 4h18v13H3zM9 21h6m-3-4v4'),sun,moon][i]+t+(state.theme===i?' ✓':'')+'</button>').join('')+'</div>')
-}
-function edit(){
- const d=now(),dates=[d]
- if(d.getDate()>=27)dates.push(new Date(d.getFullYear(),d.getMonth()+1,1))
- const drafts=dates.map(dt=>[...(state.months[month(dt)]||[0,0,0])])
- let period=0
- dialog('Izmeni stanje','<p>Koliko obroka ti je ostalo?</p>'+
-  (dates.length>1?'<select id="period" aria-label="Mesec">'+dates.map((dt,i)=>'<option value="'+i+'">'+cap(format(dt,{month:'long',year:'numeric'}))+'</option>').join('')+'</select>':'')+
-  meals.map((m,i)=>'<div class="step"><span>'+m+'</span><button aria-label="Oduzmi · '+m+'" data-step="-1" data-id="'+i+'">−</button><output id="v'+i+'"></output><button aria-label="Dodaj · '+m+'" data-step="1" data-id="'+i+'">+</button><button data-step="10" data-id="'+i+'" aria-label="Dodaj 10 · '+m+'">+10</button></div>').join('')+
-  '<label class="money">Na kartici (RSD)<input id="amount" inputmode="decimal" maxlength="12" placeholder="0" value="'+(state.known?String(state.money).replace('.',','):'')+'"></label><button class="wide primary" id="apply">Sačuvaj stanje</button>')
- $('amount').onfocus=()=> $('amount').select()
- $('amount').onkeydown=e=>{if(e.key==='Enter')$('apply').click()}
- const buttons=modal.querySelectorAll('[data-step]')
- function paint(){
-  drafts[period].forEach((n,i)=>$('v'+i).textContent=n)
-
-  buttons.forEach(b=>{
-   const i=+b.dataset.id,n=+b.dataset.step
-   b.disabled=drafts[period][i]+n<0||drafts[period][i]+n>lastDay(dates[period])
-  })
- }
- buttons.forEach(b=>b.onclick=()=>{
-  const i=+b.dataset.id,n=+b.dataset.step
-  drafts[period][i]+=n
-  paint()
- })
- if($('period'))$('period').onchange=()=>{period=+$('period').value;paint()}
- paint()
- $('apply').onclick=()=>{
-  if(month(d)!==month(now())){modal.close();render();return}
-  const raw=$('amount').value.trim()
-  if(raw&&!/^\d{1,9}([.,]\d{1,2})?$/.test(raw)){
-   notify('Unesi iznos bez razmaka, npr. 1250 ili 1250,50.');$('amount').focus();return
+ const hasNotif=typeof window.MenzzaNFC?.areNotificationsEnabled==='function'
+ const notifOn=hasNotif?window.MenzzaNFC.areNotificationsEnabled():false
+ const notifBlock=hasNotif
+  ?'<div class="notif-toggle-row"><div><b>Podsetnici</b><span>Kupovina, kraj meseca, nisko stanje i istek kartice</span></div><input type="checkbox" id="notifToggle" '+(notifOn?'checked':'')+'></div>'
+  :''
+ dialog('Izgled i podešavanja','<div id="themes">'+['Prema uređaju','Svetla','Tamna'].map((t,i)=>'<button aria-pressed="'+(state.theme===i)+'" onclick="state.theme='+i+';save()">'+[icon('M3 4h18v13H3zM9 21h6m-3-4v4'),sun,moon][i]+t+(state.theme===i?' ✓':'')+'</button>').join('')+'</div>'+notifBlock)
+ if($('notifToggle')){
+  $('notifToggle').onchange=e=>{
+   window.MenzzaNFC.setNotificationsEnabled(!!e.target.checked)
+   notify(e.target.checked?'Podsetnici uključeni':'Podsetnici isključeni')
   }
-  dates.forEach((dt,i)=>{if(i===period||drafts[i].some(Boolean)||state.months[month(dt)])state.months[month(dt)]=drafts[i]})
-  state.money=Number(raw.replace(',','.'));state.known=!!raw
-  save('Stanje sačuvano')
  }
 }
-const lastDay=d=>new Date(d.getFullYear(),d.getMonth()+1,0).getDate()
-const dateKey=d=>month(d)+'-'+d.getDate()
-let mealAudio
-function mealPop(){
- const Context=window.AudioContext||window.webkitAudioContext
- if(!Context)return
- try{
-  if(!mealAudio||mealAudio.state==='closed')mealAudio=new Context()
-  const ctx=mealAudio
-  const play=()=>{
-   const at=ctx.currentTime, tone=ctx.createOscillator(), volume=ctx.createGain()
-   tone.frequency.setValueAtTime(730,at)
-   tone.frequency.exponentialRampToValueAtTime(295,at+.09)
-   volume.gain.setValueAtTime(0,at)
-   volume.gain.linearRampToValueAtTime(.105,at+.006)
-   volume.gain.exponentialRampToValueAtTime(.0001,at+.13)
-   tone.connect(volume).connect(ctx.destination)
-   tone.start(at)
-   tone.stop(at+.14)
-  }
-  if(ctx.state==='running')play()
-  else ctx.resume().then(play).catch(()=>{})
- }catch{ /* Audio is optional. */ }
+const hoursKey=(id=state.place,cityKey=currentCityKey())=>cityKey+':'+id
+function customHours(id=state.place,cityKey=currentCityKey()){
+ return state.hours?.[hoursKey(id,cityKey)]||(cityKey==='bg'?state.hours?.[id]:null)
 }
-function useMeal(i){
- const d=now(),c=state.months[month(d)]
- if(stamp!==dateKey(d)){render();return}
- if(!c)return edit()
- if(!c[i])return
- c[i]--
- if(!save(meals[i]+' −1 · Ostalo '+c[i]))return
- mealPop()
- $('counters').children[i].querySelector('b').classList.add('pop')
-}
-const timetable=()=>state.hours?.[state.place]||regular(state.place)
+const timetable=()=>customHours()||regular(state.place)
 const range=s=>s?time(s[0])+'–'+time(s[1]):'Nema podele'
-function editHours(){
- const id=state.place,[name,, , ,phone]=locations[id]
+const dayLabels=['Ponedeljak – petak','Subota','Nedelja']
+
+function editMealHours(mealIndex){
+ const id=state.place,ck=currentCityKey(),[name,, , ,phone]=cityLocations()[id]
  const slots=timetable()
- dialog(name+' · Satnica','<p>Početni termini su okvirni. Objavljene izmene SC imaju prednost. Proveri ih u menzi pa ih prilagodi na ovom uređaju.'+(phone?' <a href="tel:'+phone+'">Pozovi '+phone+'</a>':'')+'</p><form id="hoursForm">'+['Ponedeljak – petak','Subota','Nedelja'].map((day,j)=>'<h3>'+day+'</h3>'+meals.map((m,i)=>{
+ const mealName=meals[mealIndex]
+ dialog(
+  name+' · '+mealName,
+  '<p>Izmeni termine samo za <b>'+mealName.toLowerCase()+'</b> na ovom uređaju.'+(phone?' <a href="tel:'+phone+'">Pozovi '+phone+'</a>':'')+'</p>'+
+  '<form id="mealHoursForm">'+dayLabels.map((day,j)=>{
+   const slot=slots[j][mealIndex],tag=j+'-'+mealIndex
+   return '<div class="slot"><label><input type="checkbox" id="on'+tag+'" '+(slot?'checked':'')+'>'+day+'</label>'+
+    [0,1].map(k=>'<input aria-label="'+day+' '+mealName+(k?' do':' od')+'" type="time" id="t'+tag+k+'" value="'+time((slot||regular(0)[0][mealIndex])[k])+'">').join('')+
+    '</div>'
+  }).join('')+
+  '<button class="primary wide">Sačuvaj '+mealName.toLowerCase().replace('večera','večeru')+'</button></form>'+
+  '<button class="wide" id="resetMealHours">Vrati okvirno za '+mealName.toLowerCase().replace('večera','večeru')+'</button>',
+ )
+ const minutes=v=>{const [h,m]=v.split(':').map(Number);return h*60+m}
+ $('resetMealHours').onclick=()=>{
+  const def=regular(id)
+  const copy=timetable().map((dayArr,j)=>dayArr.map((s,i)=>i===mealIndex?def[j][i]:s))
+  state.hours??={};state.hours[hoursKey(id,ck)]=copy;manual=null;save('Vraćeni okvirni termini za '+mealName.toLowerCase().replace('večera','večeru'))
+ }
+ $('mealHoursForm').onsubmit=e=>{
+  e.preventDefault()
+  const next=timetable().map(dayArr=>dayArr.map(s=>s?[...s]:null))
+  for(let j=0;j<3;j++){
+   const tag=j+'-'+mealIndex
+   if(!$('on'+tag).checked){next[j][mealIndex]=null;continue}
+   const [a,b]=[0,1].map(k=>minutes($('t'+tag+k).value))
+   if(!(b>a))return notify('Kraj termina za '+dayLabels[j].toLowerCase()+' mora biti posle početka.')
+   for(let i=0;i<mealIndex;i++){
+    if(next[j][i]&&a<next[j][i][1])return notify(dayLabels[j]+': početak se preklapa sa '+meals[i].toLowerCase()+'.')
+   }
+   for(let i=mealIndex+1;i<3;i++){
+    if(next[j][i]&&b>next[j][i][0])return notify(dayLabels[j]+': kraj se preklapa sa '+meals[i].toLowerCase()+'.')
+   }
+   next[j][mealIndex]=[a,b]
+  }
+  state.hours??={};state.hours[hoursKey(id,ck)]=next;manual=null;save(mealName+' · satnica sačuvana')
+ }
+}
+
+function editHours(){
+ const id=state.place,ck=currentCityKey(),[name,, , ,phone]=cityLocations()[id]
+ const slots=timetable()
+ dialog(name+' · Satnica','<p>Početni termini su okvirni. Proveri ih u menzi pa ih prilagodi na ovom uređaju.'+(phone?' <a href="tel:'+phone+'">Pozovi '+phone+'</a>':'')+'</p><form id="hoursForm">'+dayLabels.map((day,j)=>'<h3>'+day+'</h3>'+meals.map((m,i)=>{
   const slot=slots[j][i],tag=j+'-'+i
-  return '<div class="slot"><label><input type="checkbox" id="on'+tag+'" '+(slot?'checked':'')+'>'+m+'</label>'+[0,1].map(k=>'<input aria-label="'+day+' '+m+(k?' do':' od')+'" type="time" id="t'+tag+k+'" value="'+time((slot||regular(11)[0][i])[k])+'">').join('')+'</div>'
+  return '<div class="slot"><label><input type="checkbox" id="on'+tag+'" '+(slot?'checked':'')+'>'+m+'</label>'+[0,1].map(k=>'<input aria-label="'+day+' '+m+(k?' do':' od')+'" type="time" id="t'+tag+k+'" value="'+time((slot||regular(0)[0][i])[k])+'">').join('')+'</div>'
  }).join('')).join('')+'<p>Isključi obrok ako ga menza ne služi. Za vikend se suva večera obično preuzima uz ručak.</p><button class="primary wide">Sačuvaj satnicu</button></form><button class="wide" id="resetHours">Vrati okvirne termine</button>')
  const minutes=v=>{const [h,m]=v.split(':').map(Number);return h*60+m}
- $('resetHours').onclick=()=>{if(state.hours)delete state.hours[id];manual=null;save('Vraćeni okvirni termini')}
+ $('resetHours').onclick=()=>{if(state.hours){delete state.hours[hoursKey(id,ck)];if(ck==='bg')delete state.hours[id]}manual=null;save('Vraćeni okvirni termini')}
  $('hoursForm').onsubmit=e=>{
   e.preventDefault()
   const result=[]
@@ -149,26 +257,37 @@ function editHours(){
     end=b;result[j].push([a,b])
    }
   }
-  state.hours??={};state.hours[id]=result;manual=null;save('Satnica sačuvana')
+  state.hours??={};state.hours[hoursKey(id,ck)]=result;manual=null;save('Satnica sačuvana')
  }
 }
 function showHours(d,next){
- const [name,address]=locations[state.place]
-
- $('address').textContent=address+' ↗'
- $('headline').textContent=!next?'Nema termina':(next.active?'U toku · ':next.n===0?'Sledi · ':next.n===1?'Sutra · ':week[next.date.getDay()]+' · ')+meals[next.i].toLowerCase()
- $('sub').textContent=!next?name:next.active?'Još '+(next.slot[1]-next.minutes)+' min · do '+time(next.slot[1]):'Počinje u '+time(next.slot[0])
- $('schedule').innerHTML=slotsFor(d).map((s,i)=>'<div class="row '+(next?.i===i&&!next.n?'current':'')+'"><span>'+mealIcons[i]+meals[i]+'</span><b>'+(!s&&i===2&&packFor(d)?'Paket uz ručak':range(s))+'</b></div>').join('')
+ const [name]=cityLocations()[state.place]
+ const headText=!next?'Nema termina':(next.active?'U toku · ':next.n===0?'Sledi · ':next.n===1?'Sutra · ':week[next.date.getDay()]+' · ')+meals[next.i].toLowerCase()
+ const subText=!next?name:next.active?'Još '+(next.slot[1]-next.minutes)+' min · do '+time(next.slot[1]):'u '+time(next.slot[0])
+ if($('headline').textContent!==headText)$('headline').textContent=headText
+ if($('sub').textContent!==subText)$('sub').textContent=subText
+ const schedHtml=slotsFor(d).map((s,i)=>'<button type="button" class="slot-card'+(next?.i===i&&!next.n?' current':'')+'" onclick="editMealHours('+i+')" aria-label="Izmeni satnicu za '+meals[i]+'"><span>'+mealIcons[i]+meals[i]+'</span><b>'+(!s&&i===2&&packFor(d)?'Uz ručak':s?time(s[0])+'–'+time(s[1]):'—')+'</b></button>').join('')
+ if(schedHtml!==lastScheduleHtml){
+  lastScheduleHtml=schedHtml
+  $('schedule').innerHTML=schedHtml
+ }
 }
 function showCard(d){
- const counts=state.months[month(d)]
- $('counters').innerHTML=meals.map((m,i)=>'<div><span>'+mealIcons[i]+m+'</span><b>'+(counts?.[i]??'–')+'</b><button aria-label="Skini jedan obrok · '+m+'" '+(counts?.[i]?'':'disabled')+' onclick="useMeal('+i+')">−1</button></div>').join('')
+ const counts=resolveMonthCounts(d)
+ const countersEl=$('counters')
+ if(countersEl.children.length===meals.length){
+  for(let i=0;i<meals.length;i++){
+   const b=countersEl.children[i].querySelector('b')
+   const txt=String(counts?.[i]??'–')
+   if(b&&b.textContent!==txt)b.textContent=txt
+  }
+ }else{
+  countersEl.innerHTML=meals.map((m,i)=>'<div><span>'+mealIcons[i]+m+'</span><b>'+(counts?.[i]??'–')+'</b></div>').join('')
+ }
  $('cashLeft').textContent=state.known?rsd(state.money):'– RSD'
- $('edit').innerHTML=icon('M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4')+(counts?'Izmeni stanje':'Unesi stanje')
-
 }
+let lastMenu=''
 function showMenu(d,next){
- 
  const {n,i}=manual||next||{n:0,i:1}
  const dt=at(d,n)
  const auto=!manual&&next
@@ -176,37 +295,50 @@ function showMenu(d,next){
  $('menuTitle').textContent=auto?(next.active?'U toku':'Sledi')+' · '+meals[i].toLowerCase():meals[i]
  $('auto').hidden=!manual
  $('tabs').style.setProperty('--index',i)
- 
  $('menuDate').textContent=(n===0?'Danas':n===1?'Sutra':week[dt.getDay()])+' · '+format(dt,{day:'numeric',month:'short'})
- const selection=dateKey(dt)+'/'+i+'/'+n
+ const selection=currentCityKey()+'/'+dateKey(dt)+'/'+i+'/'+n
  if($('tabs').dataset.selection!==selection){
- $('tabs').dataset.selection=selection
- $('week').innerHTML=Array.from({length:7},(_,j)=>{const day=at(d,j)
- return '<button class="'+(j===n?'on':'')+'" onclick="browse('+j+','+i+')">'+(j?week[day.getDay()]:'Danas')+'<b>'+day.getDate()+'</b></button>'
- }).join('')
- $('tabs').innerHTML=meals.map((m,j)=>'<button aria-pressed="'+(i===j)+'" class="'+(i===j?'on':'')+'" onclick="browse('+n+','+j+')">'+mealIcons[j]+m+'</button>').join('')
+  $('tabs').dataset.selection=selection
+  $('week').innerHTML=Array.from({length:7},(_,j)=>{const day=at(d,j)
+   return '<button class="'+(j===n?'on':'')+'" onclick="browse('+j+','+i+')">'+(j?week[day.getDay()]:'Danas')+'<b>'+day.getDate()+'</b></button>'
+  }).join('')
+  $('tabs').innerHTML=meals.map((m,j)=>'<button aria-pressed="'+(i===j)+'" class="'+(i===j?'on':'')+'" onclick="browse('+n+','+j+')">'+mealIcons[j]+m+'</button>').join('')
  }
  const slots=slotsFor(dt)
- $('availability').textContent=slots[i]?(periodFor(dt)||state.hours?.[state.place]?'':'oko ')+range(slots[i]):i===2&&packFor(dt)?'Suva večera uz ručak':'Bez termina · opšti plan'
- const data=dayMenu(dt)[i],current=dateKey(dt)+'/'+i+'/'+data
+ $('availability').textContent=slots[i]?(periodFor(dt)||customHours()?'':'oko ')+range(slots[i]):i===2&&packFor(dt)?'Suva večera uz ručak':'Bez termina · opšti plan'
+ const notice=currentCity().menuNotice
+ const noticeEl=$('cityMenuNote')
+ if(noticeEl){
+  if(notice){
+   noticeEl.hidden=false
+   noticeEl.innerHTML='<span>'+notice.text+'</span><a target="_blank" rel="noopener" href="'+notice.url+'">'+notice.label+'</a>'
+  }else noticeEl.hidden=true
+ }
+ const data=dayMenu(dt)[i],current=currentCityKey()+'/'+dateKey(dt)+'/'+i+'/'+data
  if(lastMenu===current)return
  lastMenu=current
- $('list').classList.remove('expanded')
- $('list').innerHTML=data.split('|').map((s,j)=>{
+ const listEl=$('list')
+ listEl.innerHTML=data.split('|').map((s,j)=>{
   const [dish,extra]=s.replace('+','').split('/')
   return '<div class="dish"><span>'+String(j+1)+'</span><div>'+dish+(extra?'<p>'+extra+'</p>':'')+'</div>'+(s.endsWith('+')?'<em>Posno</em>':'')+'</div>'
  }).join('')
- updateMore()
+ listEl.classList.remove('menu-swap')
+ void listEl.offsetWidth
+ listEl.classList.add('menu-swap')
 }
-let lastMenu=''
-function updateMore(){
- const open=$('list').classList.contains('expanded')
- $('more').hidden=$('list').children.length<=3
- $('more').setAttribute('aria-expanded',open)
- $('more').innerHTML=(open?'Prikaži manje':'Sva jela ('+$('list').children.length+')')+down
+function toggleWeek(){
+ const w=$('week'),toggle=$('dateToggle')
+ clearTimeout(weekTimer)
+ if(w.hidden){
+  w.classList.remove('closing')
+  w.hidden=false
+  toggle.setAttribute('aria-expanded','true')
+ }else{
+  w.classList.add('closing')
+  toggle.setAttribute('aria-expanded','false')
+  weekTimer=setTimeout(()=>{w.hidden=true;w.classList.remove('closing')},170)
+ }
 }
-function expandMenu(){$('list').classList.toggle('expanded');updateMore()}
-function toggleWeek(){$('week').hidden=!$('week').hidden;$('dateToggle').setAttribute('aria-expanded',!$('week').hidden)}
 function followTime(){manual=null;refresh()}
 function browse(n,i){
  manual={n,i}
@@ -217,17 +349,21 @@ function refresh(){
  const d=now()
  if(stamp!==dateKey(d)){manual=null;stamp=dateKey(d);showCard(d)}
  if(state.place==null)return
+ const locs=cityLocations()
+ if(!locs[state.place])state.place=0
  const next=schedule(timetable(),d,slotsFor)
  showHours(d,next);showMenu(d,next)
 }
 function render(){
  theme()
- $('place').innerHTML=pin+'<span>'+(locations[state.place]?.[0]||'Izaberi menzu')+'</span>'+down
- $('mapBtn').innerHTML=pin+'Mapa'
+ const city=currentCity()
+ document.title='Menzza • '+city.name
+ const loc=city.locations[state.place]
+ $('place').innerHTML='<span class="place-main">'+pin+'<b>'+(loc?.[0]||'Izaberi menzu')+'</b></span><span class="place-hint">'+city.name+' · Mapa'+down+'</span>'
  stamp=dateKey(now());showCard(now());refresh()
 }
 window.onstorage=e=>{if(e.key===key){state=read();modal.close();$('toast').hidden=true;render();if(state.place==null)choose()}}
-setInterval(refresh,15000)
+setInterval(()=>{if(!document.hidden)refresh()},15000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
 render()
 if(state.place==null)choose()

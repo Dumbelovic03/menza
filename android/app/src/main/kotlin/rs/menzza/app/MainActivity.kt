@@ -3,12 +3,12 @@ package rs.menzza.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
 import android.net.Uri
 import android.nfc.NfcAdapter
 import android.nfc.Tag
@@ -18,8 +18,11 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -34,11 +37,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.WebViewAssetLoader
+import java.io.ByteArrayInputStream
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
 
+    private lateinit var rootLayout: FrameLayout
     private lateinit var webView: WebView
     private var nfcAdapter: NfcAdapter? = null
     private val nfcExecutor = Executors.newSingleThreadExecutor()
@@ -63,6 +70,14 @@ class MainActivity : ComponentActivity() {
         pendingGeoCallback = null
     }
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            NotificationHelper.scheduleDailyAlarm(this)
+        }
+    }
+
     private val nfcStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == NfcAdapter.ACTION_ADAPTER_STATE_CHANGED) {
@@ -79,20 +94,37 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val belgradeToday = LocalDate.now(BELGRADE_ZONE)
+        NotificationHelper.ensureChannel(this)
+        NotificationHelper.scheduleDailyAlarm(this)
+        NotificationHelper.runDailyChecks(this, belgradeToday)
+
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
 
-        val root = FrameLayout(this)
-        webView = WebView(this)
-        root.addView(
+        val isSystemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val initialBg = if (isSystemDark) COLOR_BG_DARK else COLOR_BG_LIGHT
+
+        rootLayout = FrameLayout(this).apply {
+            setBackgroundColor(initialBg)
+        }
+        webView = WebView(this).apply {
+            setBackgroundColor(initialBg)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        rootLayout.addView(
             webView,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
-        setContentView(root)
+        setContentView(rootLayout)
+        applySystemBarColors(isSystemDark)
 
-        root.setOnApplyWindowInsetsListener { view, insets ->
+        rootLayout.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars())
                 view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
@@ -112,13 +144,17 @@ class MainActivity : ComponentActivity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
+        runCatching { CookieManager.getInstance().setAcceptCookie(false) }
+
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            databaseEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
             setGeolocationEnabled(true)
             cacheMode = WebSettings.LOAD_DEFAULT
             mediaPlaybackRequiresUserGesture = false
+            setSupportZoom(false)
         }
 
         webView.addJavascriptInterface(NfcJsBridge(), "MenzzaNFC")
@@ -127,7 +163,18 @@ class MainActivity : ComponentActivity() {
             override fun shouldInterceptRequest(
                 view: WebView,
                 request: WebResourceRequest,
-            ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+            ): WebResourceResponse? {
+                val url = request.url
+                val host = url.host.orEmpty()
+                if (host == "appassets.androidplatform.net") {
+                    return assetLoader.shouldInterceptRequest(url)
+                }
+                // Block web analytics beacons inside the native Android app for strict privacy
+                if (host.endsWith("cloudflareinsights.com")) {
+                    return WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                }
+                return null
+            }
 
             override fun shouldOverrideUrlLoading(
                 view: WebView,
@@ -177,9 +224,9 @@ class MainActivity : ComponentActivity() {
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
                     webView.evaluateJavascript(
-                        "(function(){var m=document.getElementById('modal');if(m&&m.open){m.close();return true;}return false;})()",
-                    ) { closed ->
-                        if (closed != "true") {
+                        "(function(){var m=document.getElementById('modal');if(m&&m.open){if(m.querySelector('#nfcOnboard')||!m.querySelector('.close'))return 'blocked';if(window.closeModal)window.closeModal();else m.close();return 'closed';}return 'none';})()",
+                    ) { result ->
+                        if (result != "\"closed\"" && result != "\"blocked\"") {
                             if (webView.canGoBack()) {
                                 webView.goBack()
                             } else {
@@ -219,12 +266,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        webView.onResume()
         enableReaderMode()
         notifyWebNfcStatus()
     }
 
     override fun onPause() {
         disableReaderMode()
+        webView.onPause()
         super.onPause()
     }
 
@@ -244,9 +293,13 @@ class MainActivity : ComponentActivity() {
         if (!adapter.isEnabled) return
         val flags = NfcAdapter.FLAG_READER_NFC_A or
             NfcAdapter.FLAG_READER_NFC_B or
-            NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK
+            NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or
+            NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
+        val extras = Bundle().apply {
+            putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 500)
+        }
         runCatching {
-            adapter.enableReaderMode(this, { tag -> readTagAsync(tag) }, flags, null)
+            adapter.enableReaderMode(this, { tag -> readTagAsync(tag) }, flags, extras)
         }
     }
 
@@ -273,12 +326,16 @@ class MainActivity : ComponentActivity() {
 
     private fun readTagAsync(tag: Tag) {
         if (!readingTag.compareAndSet(false, true)) return
+        dispatchReadingToWeb()
         nfcExecutor.execute {
             try {
                 val isoDep = IsoDep.get(tag)
                     ?: throw NotStudentCardException("Kartica ne podržava ISO-DEP (nije studentska DESFire kartica).")
-                val raw = DesfireReader.readFromIsoDep(isoDep, tag.id ?: ByteArray(0))
-                val parsed = StudentCardParser.parse(raw)
+                val today = LocalDate.now(BELGRADE_ZONE)
+                val raw = DesfireReader.readFromIsoDep(isoDep)
+                val parsed = StudentCardParser.parse(raw, today)
+                NotificationHelper.saveCardSnapshot(this, parsed, today)
+                NotificationHelper.checkLowMealsOnScan(this, parsed, today)
                 val json = parsed.toJson()
                 if (pageReady) {
                     runOnUiThread {
@@ -294,14 +351,22 @@ class MainActivity : ComponentActivity() {
                     pendingCardJson = json
                 }
             } catch (e: TagLostException) {
-                dispatchErrorToWeb("Kartica je pomerena prerano. Zadrži je uz telefon sekundu duže.")
+                dispatchErrorToWeb("Kartica je pomerena prerano — zadrži je uz telefon dok se obroci ne učitaju.")
             } catch (e: NotStudentCardException) {
                 dispatchErrorToWeb(e.message ?: "Nepoznata NFC kartica.")
             } catch (e: Exception) {
-                dispatchErrorToWeb("Čitanje kartice nije uspelo: ${e.message ?: e.javaClass.simpleName}")
+                dispatchErrorToWeb("Čitanje kartice nije uspelo. Prisloni karticu ponovo.")
             } finally {
                 readingTag.set(false)
             }
+        }
+    }
+
+    private fun dispatchReadingToWeb() {
+        if (!pageReady) return
+        runOnUiThread {
+            webView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            webView.evaluateJavascript("window.onMenzzaNfcReading && window.onMenzzaNfcReading();", null)
         }
     }
 
@@ -327,11 +392,50 @@ class MainActivity : ComponentActivity() {
             .replace("'", "\\'")
             .replace("\n", " ")
         runOnUiThread {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                webView.performHapticFeedback(HapticFeedbackConstants.REJECT)
+            }
             webView.evaluateJavascript("window.onMenzzaNfcError && window.onMenzzaNfcError('$escaped');", null)
         }
     }
 
+    private fun applySystemBarColors(dark: Boolean) {
+        val bg = if (dark) COLOR_BG_DARK else COLOR_BG_LIGHT
+        rootLayout.setBackgroundColor(bg)
+        webView.setBackgroundColor(bg)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = bg
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = bg
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
+        } else {
+            @Suppress("DEPRECATION")
+            var vis = window.decorView.systemUiVisibility
+            @Suppress("DEPRECATION")
+            vis = if (dark) {
+                vis and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+            } else {
+                vis or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                @Suppress("DEPRECATION")
+                vis = if (dark) {
+                    vis and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                } else {
+                    vis or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                }
+            }
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = vis
+        }
+    }
+
     private fun openExternalUri(uri: Uri) {
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme !in ALLOWED_EXTERNAL_SCHEMES) return
         runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
         }.onFailure {
@@ -362,12 +466,43 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun copyText(text: String) {
+        fun syncSystemBars(dark: Boolean) {
+            runOnUiThread { applySystemBarColors(dark) }
+        }
+
+        @JavascriptInterface
+        fun areNotificationsEnabled(): Boolean =
+            NotificationHelper.isEnabled(this@MainActivity) && NotificationHelper.hasPermission(this@MainActivity)
+
+        @JavascriptInterface
+        fun setNotificationsEnabled(enabled: Boolean) {
             runOnUiThread {
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Menzza NFC dump", text))
-                Toast.makeText(this@MainActivity, "Dump kopiran u klipbord.", Toast.LENGTH_SHORT).show()
+                NotificationHelper.setEnabled(this@MainActivity, enabled)
+                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !NotificationHelper.hasPermission(this@MainActivity)
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             }
         }
+
+        @JavascriptInterface
+        fun requestNotificationPermissionIfNeeded() {
+            runOnUiThread {
+                if (NotificationHelper.isEnabled(this@MainActivity) &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !NotificationHelper.hasPermission(this@MainActivity)
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+    }
+
+    companion object {
+        private val BELGRADE_ZONE: ZoneId = ZoneId.of("Europe/Belgrade")
+        private val ALLOWED_EXTERNAL_SCHEMES = setOf("https", "http", "tel")
+        private val COLOR_BG_LIGHT = Color.parseColor("#f3f5fb")
+        private val COLOR_BG_DARK = Color.parseColor("#0c1022")
     }
 }

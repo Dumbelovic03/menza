@@ -1,95 +1,164 @@
-const coords=id=>locations[id].slice(2,4)
-function directions(id){
- return 'https://www.google.com/maps/dir/?api=1&destination='+coords(id).join(',')
+let map,markers,position,userMarker,mapCityKey
+let stopFix=()=>{}
+
+const coords=(id,cityKey=mapCityKey)=>cityLocations(cityKey)[id].slice(2,4)
+function directions(id,cityKey=mapCityKey){
+ return 'https://www.google.com/maps/dir/?api=1&destination='+coords(id,cityKey).join(',')
 }
 function distance(a,b){
  const rad=Math.PI/180
  const h=Math.sin((a[0]-b[0])*rad/2)**2+Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin((a[1]-b[1])*rad/2)**2
  return 12742*Math.asin(Math.sqrt(h))
 }
-let map,markers,position,userMarker
-let stopFix=()=>{}
-function showMap(locate=false){
+
+function showMap(locate=true,cityOverride=null){
  position=null
  userMarker=null
+ mapCityKey=CITIES[cityOverride]?cityOverride:currentCityKey()
  const initial=state.place==null
- dialog('Mapa menzi','<button class="locate" id="near" onclick="nearest()">Gde mi je najbliža menza?</button><p id="geo"></p><div id="info"></div><div id="map"></div><div id="places"></div>')
+ const citySwitch='<div class="city-switch" role="tablist" aria-label="Grad">'+
+  Object.entries(CITIES).map(([k,c])=>
+   '<button type="button" role="tab" aria-selected="'+(k===mapCityKey)+'" class="'+(k===mapCityKey?'on':'')+'" onclick="switchMapCity(\''+k+'\')">'+c.name+'</button>'
+  ).join('')+
+ '</div>'
+ dialog(
+  initial?'Izaberi menzu':'Menze i mapa',
+  citySwitch+
+  '<div class="map-top"><button class="locate" id="near" onclick="nearest()">Pronađi najbližu menzu</button><p id="geo"></p></div>'+
+  '<div id="map"></div>'+
+  '<div id="info"></div>'+
+  '<div id="places"></div>',
+  !initial,
+ )
+ mountMap(locate)
+}
+
+function switchMapCity(cityKey){
+ if(!CITIES[cityKey]||cityKey===mapCityKey)return
+ stopFix()
+ map?.remove();map=null;markers=null;userMarker=null
+ mapCityKey=cityKey
+ modal.querySelectorAll('.city-switch button').forEach((b,i)=>{
+  const k=Object.keys(CITIES)[i]
+  b.classList.toggle('on',k===cityKey)
+  b.setAttribute('aria-selected',String(k===cityKey))
+ })
+ const mapEl=$('map')
+ if(mapEl)mapEl.innerHTML=''
+ $('info').innerHTML=''
+ mountMap(false)
+ if(position)applyNearestForCity()
+}
+
+function mountMap(locate){
+ const locs=cityLocations(mapCityKey)
  const box=$('map')
- if(window.L){
-  map=L.map(box,{scrollWheelZoom:false}).fitBounds(locations.map((_,id)=>coords(id)),{padding:[18,18]})
+ if(window.L&&box){
+  map=L.map(box,{scrollWheelZoom:false}).fitBounds(locs.map((_,id)=>coords(id,mapCityKey)),{padding:[24,24],maxZoom:15})
   box.setAttribute('aria-busy','true')
   const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'})
   const ready=()=>box.removeAttribute('aria-busy')
   const fallback=setTimeout(ready,10000)
   tiles.once('load',()=>{clearTimeout(fallback);ready()}).addTo(map)
-  markers=locations.map(([name],id)=>L.marker(coords(id),{title:name,icon:L.divIcon({className:'marker',html:String(id+1),iconSize:[28,28]})}).addTo(map).on('click',()=>mapInfo(id)))
-
- }else box.outerHTML='<p>Mapa nije učitana. Izaberi menzu ispod za navigaciju.</p>'
+  markers=locs.map(([name],id)=>L.marker(coords(id,mapCityKey),{title:name,icon:L.divIcon({className:'marker',html:String(id+1),iconSize:[28,28]})}).addTo(map).on('click',()=>mapInfo(id,true)))
+ }else if(box){
+  box.outerHTML='<p>Mapa nije učitana. Izaberi menzu sa liste ispod.</p>'
+ }
  modal.onclose=()=>{
-  stopFix();map?.remove();map=null;position=null;modal.onclose=null
-  if(initial&&state.place==null)choose()
+  stopFix();map?.remove();map=null;markers=null;position=null;modal.onclose=null
  }
  mapList()
+ if(state.place!=null && mapCityKey===currentCityKey() && locs[state.place])mapInfo(state.place)
  if(locate)nearest()
- else if(!initial)mapInfo(state.place)
 }
+
 function mapList(){
- const items=locations.map(([name],id)=>({name,id,km:position?distance(position,coords(id)):0}))
- $('places').innerHTML=items.sort((a,b)=>a.km-b.km).map(({name,id,km})=>'<button class="row wide" onclick="mapInfo('+id+',true)"><span>'+(id+1)+'. '+name+'</span>'+(position?km.toFixed(1)+' km':'↗')+'</button>').join('')
+ const locs=cityLocations(mapCityKey)
+ const items=locs.map(([name,address],id)=>({name,address,id,km:position?distance(position,coords(id,mapCityKey)):0}))
+ if(position)items.sort((a,b)=>a.km-b.km)
+ $('places').innerHTML=items.map(({name,id,km})=>{
+  const selected=mapCityKey===currentCityKey()&&state.place===id
+  const dist=position?'<small>'+km.toFixed(1).replace('.',',')+' km</small>':''
+  return '<div class="place-item'+(selected?' is-selected':'')+'">'+
+   '<button type="button" class="place-focus" onclick="mapInfo('+id+',true)"><span>'+(id+1)+'. '+name+'</span>'+dist+'</button>'+
+   '<button type="button" class="place-pick'+(selected?' on':'')+'" onclick="pick('+id+',\''+mapCityKey+'\')">'+(selected?'Aktivna ✓':'Izaberi')+'</button>'+
+  '</div>'
+ }).join('')
 }
+
 function mapInfo(id,pan=false){
- if(!position){stopFix();$("geo").textContent=""}
- const [name,address]=locations[id]
- if(map){
-  markers.forEach((m,i)=>m.getElement().classList.toggle('selected',i===id))
-  if(pan)map.setView(coords(id),15)
+ const locs=cityLocations(mapCityKey)
+ if(!locs[id])return
+ const [name,address]=locs[id]
+ if(map&&markers){
+  markers.forEach((m,i)=>m.getElement()?.classList.toggle('selected',i===id))
+  if(pan)map.setView(coords(id,mapCityKey),15)
  }
- $('info').innerHTML='<h2>'+name+'</h2><p>'+address+'</p><div class="row"><a target="_blank" rel="noopener" href="'+directions(id)+'">Navigacija ↗</a><button class="primary" onclick="pick('+id+')">'+(state.place===id?'Nazad na pregled':'Izaberi menzu')+'</button></div>'
- if(pan){stopFix();modal.scrollTop=0}
+ const isCurrent=mapCityKey===currentCityKey()&&state.place===id
+ $('info').innerHTML=
+  '<div class="map-info-head"><div><h3>'+name+'</h3><p>'+address+'</p></div>'+
+  '<a class="nav-link" target="_blank" rel="noopener" href="'+directions(id,mapCityKey)+'">Navigacija ↗</a></div>'+
+  '<button type="button" class="primary wide" onclick="pick('+id+',\''+mapCityKey+'\')">'+(isCurrent?'Zadrži ovu menzu':'Izaberi '+name)+'</button>'
+ if(pan){modal.scrollTop=0}
 }
+
+function applyNearestForCity(){
+ const node=$('geo')
+ if(!position||!node)return
+ const locs=cityLocations(mapCityKey)
+ const sorted=locs.map((_,id)=>({id,km:distance(position,coords(id,mapCityKey))})).sort((a,b)=>a.km-b.km)
+ const [{id,km},second]=sorted
+ const ambiguous=second&&(second.km-km)*1000<=80
+ if(map){
+  userMarker?.remove()
+  userMarker=L.layerGroup([
+   L.circleMarker(position,{radius:6,fillOpacity:1,color:'#2677dc'}),
+  ]).addTo(map)
+  if(km<35){
+   map.fitBounds([position,coords(id,mapCityKey),...(ambiguous?[coords(second.id,mapCityKey)]:[])],{padding:[32,32],maxZoom:16})
+  }
+ }
+ mapInfo(id)
+ mapList()
+ node.textContent=(ambiguous?'Najbliže: '+locs[id][0]+' i '+locs[second.id][0]:'Najbliža menza ('+CITIES[mapCityKey].name+'): '+locs[id][0])+' · oko '+km.toFixed(2).replace('.',',')+' km'
+}
+
 function nearest(){
  stopFix()
  const node=$('geo'),btn=$('near')
+ if(!node||!btn)return
  position=null;userMarker?.remove();userMarker=null;mapList()
- $('info').replaceChildren()
- markers?.forEach(m=>m.getElement()?.classList.remove('selected'))
  if(!navigator.geolocation||!window.isSecureContext){
   node.textContent='Lokacija nije dostupna. Izaberi menzu na mapi ili sa liste.'
   return
  }
  let best,watch,timeout,done=false
- btn.innerHTML='<img class="loading-bowl" src="bowl.svg?v=3" alt="">Tražim lokaciju…';btn.disabled=true
+ btn.innerHTML='<img class="loading-bowl" src="bowl.svg?v=3" alt="">Lociram najbližu menzu…'
+ btn.disabled=true
  node.textContent=''
  stopFix=()=>{
   if(done)return
   done=true;clearTimeout(timeout)
   if(watch!=null)navigator.geolocation.clearWatch(watch)
-  btn.disabled=false;btn.textContent='Ponovo pronađi najbližu menzu'
+  btn.disabled=false
+  btn.textContent='Osveži moju lokaciju'
  }
  function finish(error){
   if(done)return
   stopFix()
   if(!modal.open||!node.isConnected)return
   if(!best||best.coords.accuracy>1500){
-   node.textContent=error?.code===1?'Lokacija nije dostupna. Izaberi menzu sa liste.':'Lokacija nije dovoljno precizna. Pokušaj ponovo napolju ili izaberi menzu sa liste.'
+   node.textContent=error?.code===1?'Dozvoli lokaciju za automatski pronalazak ili izaberi menzu ispod.':'Lokacija nije dovoljno precizna — izaberi menzu sa mape ili liste.'
    return
   }
-  const {latitude,longitude,accuracy}=best.coords
+  const {latitude,longitude}=best.coords
   position=[latitude,longitude]
-  const sorted=locations.map((_,id)=>({id,km:distance(position,coords(id))})).sort((a,b)=>a.km-b.km)
-  const [{id,km},second]=sorted
-  const ambiguous=(second.km-km)*1000<=2*accuracy+50
-  if(map){
-   userMarker=L.layerGroup([L.circle(position,{radius:accuracy,weight:1}),L.circleMarker(position,{radius:6,fillOpacity:1,color:'#2677dc'})]).addTo(map)
-   map.fitBounds([position,coords(id),...(ambiguous?[coords(second.id)]:[])],{padding:[32,32],maxZoom:16})
-  }
-  mapInfo(id);mapList();modal.scrollTop=0
-  node.textContent=(ambiguous?'Moguće najbliže menze su '+locations[id][0]+' i '+locations[second.id][0]+'.':'Najbliža je '+locations[id][0]+'.')+' Oko '+km.toFixed(2).replace('.',',')+' km do '+locations[id][0]+' vazdušnom linijom. Preciznost ±'+Math.ceil(accuracy)+' m. Proveri satnicu pre polaska.'
+  applyNearestForCity()
  }
- timeout=setTimeout(finish,16000)
+ timeout=setTimeout(finish,14000)
  watch=navigator.geolocation.watchPosition(p=>{
   if(done||Date.now()-p.timestamp>30000||!Number.isFinite(p.coords.accuracy))return
   if(!best||p.coords.accuracy<best.coords.accuracy)best=p
   if(best.coords.accuracy<=35)finish()
- },finish,{enableHighAccuracy:true,maximumAge:0,timeout:15000})
+ },finish,{enableHighAccuracy:true,maximumAge:0,timeout:13000})
 }

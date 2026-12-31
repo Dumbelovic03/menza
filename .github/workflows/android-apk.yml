@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'android/**'
+      - 'vendor/**'
       - 'index.html'
       - '*.js'
       - '*.css'

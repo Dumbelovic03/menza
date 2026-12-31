@@ -1,6 +1,8 @@
 package rs.menzza.app
 
+import java.nio.ByteBuffer
 import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -31,7 +33,6 @@ data class ParsedStudentCard(
     val mealsExpired: Boolean,
     val cashRsd: Int?,
     val lastTransaction: LastTransaction?,
-    val transactionCounter: Int?,
     val holderName: String?,
     val cardNumber: String?,
     val facultyName: String?,
@@ -42,33 +43,28 @@ data class ParsedStudentCard(
     val expiryDate: String?,
     val renewalOrExpiryDate: String?,
     val medicalCheckDate: String?,
-    val anonymizedDump: String,
 ) {
-    fun toJson(): String = buildString {
+    fun toJson(): String = buildString(384) {
         append('{')
-        val fields = mutableListOf<String>()
-        fields.add(kv("cityCode", cityCode))
-        fields.add(kv("cityName", cityName))
-        fields.add("\"meals\":${meals.toJson()}")
-        fields.add("\"mealsLeftToBuy\":${mealsLeftToBuy?.toJson() ?: "null"}")
-        fields.add("\"nextMonthMeals\":${nextMonthMeals?.toJson() ?: "null"}")
-        fields.add(kv("balanceMonth", balanceMonth))
-        fields.add("\"mealsExpired\":$mealsExpired")
-        fields.add(kv("cashRsd", cashRsd))
-        fields.add("\"lastTransaction\":${lastTransaction?.toJson() ?: "null"}")
-        fields.add(kv("transactionCounter", transactionCounter))
-        fields.add(kv("holderName", holderName))
-        fields.add(kv("cardNumber", cardNumber))
-        fields.add(kv("facultyName", facultyName))
-        fields.add(kv("studyYear", studyYear))
-        fields.add(kv("indexNumber", indexNumber))
-        fields.add(kv("issuedDate", issuedDate))
-        fields.add(kv("renewedDate", renewedDate))
-        fields.add(kv("expiryDate", expiryDate))
-        fields.add(kv("renewalOrExpiryDate", renewalOrExpiryDate))
-        fields.add(kv("medicalCheckDate", medicalCheckDate))
-        fields.add(kv("anonymizedDump", anonymizedDump))
-        append(fields.joinToString(","))
+        append(kv("cityCode", cityCode)).append(',')
+        append(kv("cityName", cityName)).append(',')
+        append("\"meals\":").append(meals.toJson()).append(',')
+        append("\"mealsLeftToBuy\":").append(mealsLeftToBuy?.toJson() ?: "null").append(',')
+        append("\"nextMonthMeals\":").append(nextMonthMeals?.toJson() ?: "null").append(',')
+        append(kv("balanceMonth", balanceMonth)).append(',')
+        append("\"mealsExpired\":").append(mealsExpired).append(',')
+        append(kv("cashRsd", cashRsd)).append(',')
+        append("\"lastTransaction\":").append(lastTransaction?.toJson() ?: "null").append(',')
+        append(kv("holderName", holderName)).append(',')
+        append(kv("cardNumber", cardNumber)).append(',')
+        append(kv("facultyName", facultyName)).append(',')
+        append(kv("studyYear", studyYear)).append(',')
+        append(kv("indexNumber", indexNumber)).append(',')
+        append(kv("issuedDate", issuedDate)).append(',')
+        append(kv("renewedDate", renewedDate)).append(',')
+        append(kv("expiryDate", expiryDate)).append(',')
+        append(kv("renewalOrExpiryDate", renewalOrExpiryDate)).append(',')
+        append(kv("medicalCheckDate", medicalCheckDate))
         append('}')
     }
 
@@ -156,21 +152,18 @@ object StudentCardParser {
 
         val holderName = parseHolderName(f0)
 
-        val cityCode = f1?.takeIf { it.size >= 6 }?.let { b ->
-            val c0 = u8(b, 0)
-            val c5 = u8(b, 5)
-            if (c0 == c5 && (c0 == CITY_BEOGRAD || c0 == CITY_NOVI_SAD)) c0 else c0
-        }
+        val cityCode = f1?.takeIf { it.size >= 6 }?.let { u8(it, 0) }
         val cityName = when (cityCode) {
             CITY_BEOGRAD -> "Beograd"
             CITY_NOVI_SAD -> "Novi Sad"
             else -> null
         }
 
-        val renewalOrExpiryDate = f1?.takeIf { it.size >= 5 }?.let { b ->
+        val file1Date = f1?.takeIf { it.size >= 5 }?.let { b ->
             // File 0x01 stores a 0-based month (0 = Jan .. 11 = Dec).
-            safeDate(2000 + u8(b, 4), u8(b, 3) + 1, u8(b, 2))?.format(DATE_FMT)
+            safeDate(2000 + u8(b, 4), u8(b, 3) + 1, u8(b, 2))
         }
+        val renewalOrExpiryDate = file1Date?.format(DATE_FMT)
         val cardNumber = f1?.takeIf { it.size > 6 }?.let { b ->
             String(b, 6, b.size - 6, Charsets.US_ASCII)
                 .trim { it == '\u0000' || it.isWhitespace() }
@@ -183,9 +176,20 @@ object StudentCardParser {
         }
         val lastTransaction = parseLastTransaction(f4, balance.cardYearMonth, today)
 
-        val issuedDate = f6?.takeIf { it.size >= 3 }?.let { parseDmy1Based(it, 0)?.format(DATE_FMT) }
-        val renewedDate = f6?.takeIf { it.size >= 6 }?.let { parseDmy1Based(it, 3)?.format(DATE_FMT) }
-        val expiryDate = f6?.takeIf { it.size >= 10 }?.let { parseDmy1Based(it, 7)?.format(DATE_FMT) }
+        val issuedLocal = f6?.takeIf { it.size >= 3 }?.let { parseDmy1Based(it, 0) }
+        val renewedLocal = f6?.takeIf { it.size >= 6 }?.let { parseDmy1Based(it, 3) }
+        val file6ExpiryLocal = f6?.takeIf { it.size >= 10 }?.let { parseDmy1Based(it, 7) }
+
+        val computedExpiryLocal = resolveCardExpiry(
+            cityCode = cityCode,
+            issued = issuedLocal,
+            file1Date = file1Date,
+            file6Expiry = file6ExpiryLocal,
+        )
+
+        val issuedDate = issuedLocal?.format(DATE_FMT)
+        val renewedDate = renewedLocal?.format(DATE_FMT)
+        val expiryDate = computedExpiryLocal?.format(DATE_FMT)
 
         val (facultyName, studyYear, indexNumber) = parseStudy(f7, cityCode)
 
@@ -203,7 +207,6 @@ object StudentCardParser {
             mealsExpired = balance.expired,
             cashRsd = cashRsd,
             lastTransaction = lastTransaction,
-            transactionCounter = scan.transactionCounter,
             holderName = holderName,
             cardNumber = cardNumber,
             facultyName = facultyName,
@@ -214,7 +217,6 @@ object StudentCardParser {
             expiryDate = expiryDate,
             renewalOrExpiryDate = renewalOrExpiryDate,
             medicalCheckDate = medicalCheckDate,
-            anonymizedDump = buildAnonymizedDump(scan),
         )
     }
 
@@ -266,7 +268,6 @@ object StudentCardParser {
                         expired = false,
                     )
                 } else {
-                    // Belgrade: previous month's unused meals expire; next-month meals become active.
                     ParsedBalance(
                         meals = next,
                         leftToBuy = null,
@@ -277,13 +278,29 @@ object StudentCardParser {
                 }
             }
 
-            else -> ParsedBalance(
-                meals = MealCounts(0, 0, 0),
-                leftToBuy = null,
-                nextMonth = null,
-                cardYearMonth = cardYm,
-                expired = current.hasAny() || next.hasAny(),
-            )
+            else -> {
+                if (cityCode == CITY_NOVI_SAD) {
+                    ParsedBalance(
+                        meals = MealCounts(
+                            current.breakfast + next.breakfast,
+                            current.lunch + next.lunch,
+                            current.dinner + next.dinner,
+                        ),
+                        leftToBuy = null,
+                        nextMonth = null,
+                        cardYearMonth = cardYm,
+                        expired = false,
+                    )
+                } else {
+                    ParsedBalance(
+                        meals = MealCounts(0, 0, 0),
+                        leftToBuy = null,
+                        nextMonth = null,
+                        cardYearMonth = cardYm,
+                        expired = current.hasAny() || next.hasAny(),
+                    )
+                }
+            }
         }
     }
 
@@ -322,8 +339,8 @@ object StudentCardParser {
     }
 
     /**
-     * File 0x00 contains length-prefixed Windows-1250 strings: first name, last name, (and JMBG).
-     * We intentionally read only first + last name and never parse or expose JMBG.
+     * File 0x00 contains length-prefixed strings (UTF-8 on modern BG cards, Windows-1250 fallback):
+     * first name, last name, (and JMBG). We intentionally read only first + last name and never expose JMBG.
      */
     private fun parseHolderName(bytes: ByteArray?): String? {
         if (bytes == null || bytes.size < 2) return null
@@ -334,7 +351,7 @@ object StudentCardParser {
             val len = u8(bytes, offset)
             offset += 1
             if (len == 0 || offset + len > bytes.size) return@repeat
-            val raw = String(bytes, offset, len, WIN1250).trim { it == '\u0000' || it.isWhitespace() }
+            val raw = decodeText(bytes, offset, len)
             if (raw.isNotEmpty()) parts.add(titleCase(raw))
             offset += len
         }
@@ -361,9 +378,7 @@ object StudentCardParser {
         }
 
         val indexNumber = if (indexLen in 1..32 && 3 + indexLen <= bytes.size) {
-            String(bytes, 3, indexLen, WIN1250)
-                .trim { it == '\u0000' || it.isWhitespace() }
-                .ifEmpty { null }
+            decodeText(bytes, 3, indexLen).ifEmpty { null }
         } else {
             null
         }
@@ -371,32 +386,24 @@ object StudentCardParser {
         return Triple(facultyName, studyYear, indexNumber)
     }
 
-    /**
-     * Builds a privacy-safe hex dump for troubleshooting: omits file 0x00 (name/JMBG),
-     * masks card number bytes in 0x01 and index bytes in 0x07, and omits UID.
-     */
-    private fun buildAnonymizedDump(scan: RawCardScan): String = buildString {
-        appendLine("Menzza NFC dump (anonimizovan)")
-        for ((id, data) in scan.files.toSortedMap()) {
-            if (id == 0x00) continue
-            val masked = when (id) {
-                0x01 -> data.copyOf().also { arr ->
-                    for (i in 6 until arr.size) arr[i] = 0x00
-                }
-                0x07 -> data.copyOf().also { arr ->
-                    for (i in 3 until arr.size) arr[i] = 0x00
-                }
-                else -> data
+    private fun resolveCardExpiry(
+        cityCode: Int?,
+        issued: LocalDate?,
+        file1Date: LocalDate?,
+        file6Expiry: LocalDate?,
+    ): LocalDate? {
+        if (cityCode == CITY_BEOGRAD) {
+            if (file6Expiry != null && (file1Date == null || file6Expiry.isAfter(file1Date))) {
+                return file6Expiry
             }
-            appendLine("0x%02X (%d B): %s".format(id, data.size, masked.toHexUpper()))
-        }
-        scan.transactionCounter?.let { appendLine("0x03 (val): $it") }
-        if (scan.readErrors.isNotEmpty()) {
-            for ((id, err) in scan.readErrors.toSortedMap()) {
-                appendLine("0x%02X err: $err".format(id))
+            if (file1Date != null) {
+                val alreadyTwoYear = issued != null && (file1Date.year - issued.year) >= 2
+                return if (alreadyTwoYear) file1Date else file1Date.plusYears(1)
             }
+            return file6Expiry
         }
-    }.trimEnd()
+        return file6Expiry ?: file1Date
+    }
 
     private fun parseDmy1Based(bytes: ByteArray, offset: Int): LocalDate? =
         safeDate(2000 + u8(bytes, offset + 2), u8(bytes, offset + 1), u8(bytes, offset))
@@ -406,11 +413,22 @@ object StudentCardParser {
         return runCatching { LocalDate.of(year, month, day) }.getOrNull()
     }
 
+    private fun decodeText(bytes: ByteArray, offset: Int, length: Int): String {
+        val utf8 = runCatching {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes, offset, length))
+                .toString()
+        }.getOrNull()
+        return (utf8 ?: String(bytes, offset, length, WIN1250))
+            .trim { it == '\u0000' || it.isWhitespace() }
+    }
+
     private fun titleCase(input: String): String =
         input.lowercase(SR_LOCALE)
-            .split(Regex("\\s+"))
-            .joinToString(" ") { word ->
-                word.replaceFirstChar { ch -> ch.titlecase(SR_LOCALE) }
+            .replace(Regex("(^|[\\s-])(\\p{L})")) { match ->
+                match.groupValues[1] + match.groupValues[2][0].titlecase(SR_LOCALE)
             }
 
     private fun u8(bytes: ByteArray, index: Int): Int = bytes[index].toInt() and 0xFF
