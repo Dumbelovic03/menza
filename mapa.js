@@ -11,24 +11,38 @@ function distance(a,b){
  return 12742*Math.asin(Math.sqrt(h))
 }
 
-function showMap(locate=true,cityOverride=null){
- position=null
+function cleanupMap(){
+ stopFix()
+ map?.remove()
+ map=null
+ markers=null
  userMarker=null
+ position=null
+ modal.onclose=null
+}
+window.cleanupMap=cleanupMap
+
+function showMap(locate=true,cityOverride=null,onboardOpts=null){
+ cleanupMap()
  mapCityKey=CITIES[cityOverride]?cityOverride:currentCityKey()
  const initial=state.place==null
+ const isWizard=!!onboardOpts
  const citySwitch='<div class="city-switch" role="tablist" aria-label="Grad">'+
   Object.entries(CITIES).map(([k,c])=>
    '<button type="button" role="tab" aria-selected="'+(k===mapCityKey)+'" class="'+(k===mapCityKey?'on':'')+'" onclick="switchMapCity(\''+k+'\')">'+c.name+'</button>'
   ).join('')+
  '</div>'
- dialog(
-  initial?'Izaberi menzu':'Menze i mapa',
+ const bodyHtml=
+  (isWizard?onboardOpts.headerHtml:'')+
   citySwitch+
   '<div class="map-top"><button class="locate" id="near" onclick="nearest()">Pronađi najbližu menzu</button><p id="geo"></p></div>'+
   '<div id="map"></div>'+
   '<div id="info"></div>'+
-  '<div id="places"></div>',
-  !initial,
+  '<div id="places"></div>'
+ dialog(
+  isWizard?onboardOpts.title:(initial?'Izaberi menzu':'Menze i mapa'),
+  isWizard?'<div id="nfcOnboard" class="nfc-onboard is-map-step">'+bodyHtml+'</div>':bodyHtml,
+  !initial&&!isWizard,
  )
  mountMap(locate)
 }
@@ -65,7 +79,7 @@ function mountMap(locate){
   box.outerHTML='<p>Mapa nije učitana. Izaberi menzu sa liste ispod.</p>'
  }
  modal.onclose=()=>{
-  stopFix();map?.remove();map=null;markers=null;position=null;modal.onclose=null
+  cleanupMap()
  }
  mapList()
  if(state.place!=null && mapCityKey===currentCityKey() && locs[state.place])mapInfo(state.place)

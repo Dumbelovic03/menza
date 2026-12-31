@@ -9,6 +9,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import java.io.File
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -52,6 +53,10 @@ abstract class SyncAppIconTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val iconFile: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val bowlSvgFile: RegularFileProperty
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
@@ -65,6 +70,21 @@ abstract class SyncAppIconTask : DefaultTask() {
         if (icon.isFile) {
             icon.copyTo(File(mipmap, "ic_launcher.png"), overwrite = true)
             icon.copyTo(File(mipmap, "ic_launcher_round.png"), overwrite = true)
+        }
+        val bowlSvg = bowlSvgFile.get().asFile
+        if (bowlSvg.isFile) {
+            val text = bowlSvg.readText(Charsets.UTF_8)
+            val prefix = "data:image/webp;base64,"
+            val start = text.indexOf(prefix)
+            if (start >= 0) {
+                val end = text.indexOf('"', start + prefix.length)
+                if (end > start) {
+                    val bytes = Base64.getDecoder().decode(text.substring(start + prefix.length, end))
+                    val drawableDir = File(out, "drawable-nodpi")
+                    drawableDir.mkdirs()
+                    File(drawableDir, "ic_splash_bowl.webp").writeBytes(bytes)
+                }
+            }
         }
     }
 }
@@ -105,6 +125,7 @@ val syncWebAssets = tasks.register<SyncWebAssetsTask>("syncWebAssets") {
 
 val syncAppIcon = tasks.register<SyncAppIconTask>("syncAppIcon") {
     iconFile.set(File(webRoot, "menzza-512.png"))
+    bowlSvgFile.set(File(webRoot, "bowl.svg"))
 }
 
 android {
@@ -115,8 +136,8 @@ android {
         applicationId = "rs.menzza.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.0.1"
+        versionCode = 12
+        versionName = "1.0.2"
     }
 
     buildTypes {

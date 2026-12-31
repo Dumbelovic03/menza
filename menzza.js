@@ -141,16 +141,18 @@ function save(message){
  else hideToast()
  return true
 }
-function switchCity(cityKey){
+function switchCity(cityKey,preserveUnpicked=false){
  if(!CITIES[cityKey])return false
  const changed=currentCityKey()!==cityKey
  state.places??={}
  if(state.place!=null)state.places[currentCityKey()]=state.place
  state.city=cityKey
- const locs=cityLocations(cityKey)
- const savedPlace=state.places[cityKey]
- state.place=Number.isInteger(savedPlace)&&locs[savedPlace]?savedPlace:0
- state.places[cityKey]=state.place
+ if(!(preserveUnpicked&&state.place==null)){
+  const locs=cityLocations(cityKey)
+  const savedPlace=state.places[cityKey]
+  state.place=Number.isInteger(savedPlace)&&locs[savedPlace]?savedPlace:0
+  state.places[cityKey]=state.place
+ }
  manual=null
  lastMenu=''
  return changed
@@ -167,8 +169,13 @@ function pick(id,cityKey=currentCityKey()){
  state.places[currentCityKey()]=id
  manual=null
  lastMenu=''
+ if(window._onboardPickPlace){
+  try{localStorage.setItem(key,JSON.stringify(state))}catch{}
+  render()
+  window._onboardPickPlace()
+  return
+ }
  save()
- window.onMenzzaPlacePicked?.()
 }
 function settingsDialog(){
  const hasNotif=typeof window.MenzzaNFC?.areNotificationsEnabled==='function'
@@ -366,4 +373,4 @@ window.onstorage=e=>{if(e.key===key){state=read();modal.close();$('toast').hidde
 setInterval(()=>{if(!document.hidden)refresh()},15000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
 render()
-if(state.place==null)choose()
+if(state.place==null&&!window.MenzzaNFC)choose()

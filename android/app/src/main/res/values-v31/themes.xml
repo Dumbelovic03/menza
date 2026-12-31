@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Menzza" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:statusBarColor">#f3f5fb</item>
+        <item name="android:navigationBarColor">#f3f5fb</item>
+        <item name="android:windowBackground">#f3f5fb</item>
+        <item name="android:windowSplashScreenBackground">#f3f5fb</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+    </style>
+</resources>

@@ -38,6 +38,21 @@
    '<path d="M86 33a12 12 0 0 1 0 18M94 28a18 18 0 0 1 0 28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>' +
   '</svg>'
 
+ const artScanDone =
+  '<svg class="nfc-done-art" viewBox="0 0 88 88" aria-hidden="true">' +
+   '<circle cx="44" cy="44" r="38" fill="#18b892" fill-opacity=".15" stroke="#18b892" stroke-width="2.5"/>' +
+   '<circle cx="44" cy="44" r="26" fill="#18b892"/>' +
+   '<path d="M32 45l8.5 8.5L57 36" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '</svg>'
+
+ const artBell =
+  '<svg class="nfc-bell-art" viewBox="0 0 96 96" aria-hidden="true">' +
+   '<circle cx="48" cy="48" r="40" fill="currentColor" fill-opacity=".11"/>' +
+   '<path d="M48 22a16 16 0 0 0-16 16v11.5c0 3.2-1.4 6.2-3.8 8.3L26 59.8c-.9.8-.3 2.2.9 2.2h42.2c1.2 0 1.8-1.4.9-2.2l-2.2-2c-2.4-2.1-3.8-5.1-3.8-8.3V38a16 16 0 0 0-16-16Z" fill="#3241c4"/>' +
+   '<path d="M41.5 66a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>' +
+   '<circle cx="65" cy="29" r="7" fill="#18b892" stroke="var(--paper)" stroke-width="3"/>' +
+  '</svg>'
+
  function buildHeroTapScene(reading) {
   return (
    '<div class="nfc-scene' + (reading ? ' is-reading' : '') + '" aria-hidden="true">' +
@@ -71,6 +86,9 @@
  let currentStatus = window.MenzzaNFC ? window.MenzzaNFC.getStatus() : 'enabled'
  let isReading = false
  let onboardError = ''
+ let onboardStep = 0
+ let step1ScannedCard = null
+ let awaitingNotifPrompt = false
  let savedScan = null
  try {
   savedScan = JSON.parse(localStorage.getItem(NFC_KEY))
@@ -258,53 +276,198 @@
   }
  }
 
- function showOnboarding() {
-  if (currentStatus === 'unsupported') {
-   const wasOnboarded = isOnboarded()
-  markOnboarded()
-  if (!wasOnboarded) {
-   window.MenzzaNFC.requestNotificationPermissionIfNeeded?.()
-  }
-   return
-  }
-  if (isOnboarded()) return
-
-  if (currentStatus === 'disabled') {
-   const html =
-    '<div id="nfcOnboard" class="nfc-onboard is-off">' +
-     '<div class="nfc-off-stage">' + artToggleOff + '</div>' +
-     '<p class="nfc-lead">Uključi <b>NFC</b> na telefonu da bi Menzza očitala tvoje doručke, ručkove, večere i novac sa studentske kartice.</p>' +
-     buildGuideCards() +
-     '<button type="button" class="primary wide nfc-cta" id="nfcOnboardSettings">Otvori NFC podešavanja</button>' +
-    '</div>'
-   dialog('Uključi NFC', html, false)
-   $('nfcOnboardSettings').onclick = () => window.MenzzaNFC.openNfcSettings()
-   return
-  }
-
-  const title = isReading ? 'Čitam karticu...' : 'Kako radi Menzza?'
-  const statusPill = isReading
-   ? '<div class="nfc-live-pill reading">Ne puštaj karticu dok se obroci ne učitaju...</div>'
-   : '<div class="nfc-live-pill">NFC je aktivan · prisloni karticu na poleđinu telefona</div>'
-  const errHtml = onboardError
-   ? '<p class="nfc-onboard-err" role="alert">' + esc(onboardError) + '</p>'
-   : ''
-  const html =
-   '<div id="nfcOnboard" class="nfc-onboard' + (isReading ? ' is-reading' : '') + '">' +
-    buildHeroTapScene(isReading) +
-    statusPill +
-    errHtml +
-    buildGuideCards() +
+ function buildStepper(activeStep) {
+  const hasNfc = currentStatus !== 'unsupported'
+  const items = hasNfc
+   ? [{ id: 1, label: 'Kartica' }, { id: 2, label: 'Menza' }, { id: 3, label: 'Podsetnici' }]
+   : [{ id: 2, label: 'Menza' }, { id: 3, label: 'Podsetnici' }]
+  return (
+   '<div class="onboard-steps" aria-label="Koraci podešavanja">' +
+    items.map((item, idx) => {
+     const done = item.id < activeStep || (item.id === 1 && activeStep === 1 && !!step1ScannedCard)
+     const current = item.id === activeStep && !done
+     const cls = done ? 'is-done' : current ? 'is-active' : ''
+     return '<div class="onboard-step ' + cls + '"><i>' + (done ? '✓' : (idx + 1)) + '</i><span>' + item.label + '</span></div>'
+    }).join('<span class="onboard-sep" aria-hidden="true"></span>') +
    '</div>'
-  dialog(title, html, false)
+  )
+ }
+
+ function firstNameOf(fullName) {
+  if (!fullName) return ''
+  return fullName.trim().split(/\s+/)[0] || ''
+ }
+
+ function finishOnboarding() {
+  awaitingNotifPrompt = false
+  window._onboardPickPlace = null
+  onboardStep = 0
+  step1ScannedCard = null
+  markOnboarded()
+  window.cleanupMap?.()
+  closeModal(() => {
+   render()
+   renderBar()
+   updateProfileBadge()
+  })
+ }
+
+ function showOnboarding(step) {
+  if (isOnboarded()) return
+  const hasNfc = currentStatus !== 'unsupported'
+  const targetStep = step || (hasNfc ? 1 : 2)
+  onboardStep = targetStep
+
+  // STEP 1: NFC Card scan tutorial (or confirmation once scanned)
+  if (targetStep === 1 && hasNfc) {
+   window._onboardPickPlace = null
+   window.cleanupMap?.()
+
+   if (step1ScannedCard) {
+    const c = step1ScannedCard
+    const fname = firstNameOf(c.holderName)
+    const cityBadge = c.cityName ? '<span class="nfc-done-city">' + esc(c.cityName) + '</span>' : ''
+    const cashLine = typeof c.cashRsd === 'number'
+     ? '<div class="nfc-done-cash"><span>Na kartici</span><b>' + esc(rsd(c.cashRsd)) + '</b></div>'
+     : ''
+    const html =
+     '<div id="nfcOnboard" class="nfc-onboard is-done-step">' +
+      buildStepper(1) +
+      '<div class="nfc-done-stage">' +
+       artScanDone +
+       '<h3>' + (fname ? 'Zdravo, ' + esc(fname) + '!' : 'Kartica je uspešno očitana!') + '</h3>' +
+       '<p class="nfc-lead">Tvoji obroci su učitani.' + (c.cityName ? ' Automatski smo prepoznali grad:' : '') + '</p>' +
+       cityBadge +
+       '<div class="nfc-done-meals">' +
+        '<div><span>Doručak</span><b>' + c.meals.breakfast + '</b></div>' +
+        '<div><span>Ručak</span><b>' + c.meals.lunch + '</b></div>' +
+        '<div><span>Večera</span><b>' + c.meals.dinner + '</b></div>' +
+       '</div>' +
+       cashLine +
+      '</div>' +
+      '<button type="button" class="primary wide nfc-cta" id="nfcNextToMap">Dalje · Izaberi menzu</button>' +
+     '</div>'
+    dialog('Kartica očitana', html, false)
+    $('nfcNextToMap').onclick = () => showOnboarding(2)
+    return
+   }
+
+   if (currentStatus === 'disabled') {
+    const html =
+     '<div id="nfcOnboard" class="nfc-onboard is-off">' +
+      buildStepper(1) +
+      '<div class="nfc-off-stage">' + artToggleOff + '</div>' +
+      '<p class="nfc-lead">Prvo uključi <b>NFC</b> na telefonu da bi Menzza očitala tvoje doručke, ručkove, večere i novac sa studentske kartice.</p>' +
+      buildGuideCards() +
+      '<button type="button" class="primary wide nfc-cta" id="nfcOnboardSettings">Otvori NFC podešavanja</button>' +
+     '</div>'
+    dialog('Uključi NFC', html, false)
+    $('nfcOnboardSettings').onclick = () => window.MenzzaNFC.openNfcSettings()
+    return
+   }
+
+   const title = isReading ? 'Čitam karticu...' : 'Skeniraj karticu'
+   const statusPill = isReading
+    ? '<div class="nfc-live-pill reading">Ne puštaj karticu dok se obroci ne učitaju...</div>'
+    : '<div class="nfc-live-pill">NFC je aktivan · prisloni karticu na poleđinu telefona</div>'
+   const errHtml = onboardError
+    ? '<p class="nfc-onboard-err" role="alert">' + esc(onboardError) + '</p>'
+    : ''
+   const html =
+    '<div id="nfcOnboard" class="nfc-onboard' + (isReading ? ' is-reading' : '') + '">' +
+     buildStepper(1) +
+     buildHeroTapScene(isReading) +
+     statusPill +
+     errHtml +
+     buildGuideCards() +
+    '</div>'
+   dialog(title, html, false)
+   return
+  }
+
+  // STEP 2: Choose menza (location permission asked ONLY here!)
+  if (targetStep === 2) {
+   window._onboardPickPlace = () => {
+    window._onboardPickPlace = null
+    window.cleanupMap?.()
+    showOnboarding(3)
+   }
+   const headerHtml =
+    buildStepper(2) +
+    '<p class="onboard-sub">Dozvoli lokaciju da pronađemo najbližu menzu ili je izaberi na mapi i sa liste ispod.</p>'
+   showMap(true, currentCityKey(), {
+    title: 'Izaberi svoju menzu',
+    headerHtml,
+   })
+   return
+  }
+
+  // STEP 3: Optional notifications
+  window._onboardPickPlace = null
+  window.cleanupMap?.()
+  const isBg = currentCityKey() === 'bg'
+  const notifItems = isBg
+   ? [
+      ['Kupovina obroka', 'Podsetnik 21. za pojedinačnu kupovinu i 27. za sledeći mesec.'],
+      ['Kraj meseca', 'Podsetnik 1–2 dana pre kraja meseca da obroci ne propadnu.'],
+      ['Nisko stanje i istek kartice', 'Kad ostaneš na 1 ili 0 obroka i pred istek važenja kartice.'],
+     ]
+   : [
+      ['Nisko stanje obroka', 'Podsetnik kada na kartici ostane 1 ili 0 obroka za dopunu.'],
+      ['Istek studentske kartice', 'Podsetnik 14 dana i 3 dana pre isteka važenja kartice.'],
+     ]
+  const html =
+   '<div id="nfcOnboard" class="nfc-onboard is-notif-step">' +
+    buildStepper(3) +
+    '<div class="nfc-notif-stage">' +
+     artBell +
+     '<p class="nfc-lead">Želiš li lokalne podsetnike? Sve radi direktno na telefonu — bez spama i možeš da ih promeniš bilo kad u podešavanjima.</p>' +
+     '<div class="nfc-notif-list">' +
+      notifItems.map(([t, d]) => '<div class="nfc-notif-item"><b>' + t + '</b><span>' + d + '</span></div>').join('') +
+     '</div>' +
+    '</div>' +
+    '<div class="nfc-step-actions">' +
+     '<button type="button" class="primary wide" id="nfcEnableNotif">Uključi podsetnike</button>' +
+     '<button type="button" class="wide nfc-skip-btn" id="nfcSkipNotif">Ne sada, uđi u aplikaciju</button>' +
+    '</div>' +
+   '</div>'
+  dialog('Podsetnici (opciono)', html, false)
+  $('nfcEnableNotif').onclick = () => {
+   if (awaitingNotifPrompt) return
+   awaitingNotifPrompt = true
+   if (typeof window.MenzzaNFC.enableNotificationsForOnboarding === 'function') {
+    window.MenzzaNFC.enableNotificationsForOnboarding()
+   } else {
+    window.MenzzaNFC.setNotificationsEnabled?.(true)
+    finishOnboarding()
+   }
+  }
+  $('nfcSkipNotif').onclick = () => {
+   window.MenzzaNFC.setNotificationsEnabled?.(false)
+   finishOnboarding()
+  }
+ }
+
+ window.onMenzzaNotificationPermissionResult = () => {
+  if (awaitingNotifPrompt && !isOnboarded()) {
+   finishOnboarding()
+  }
  }
 
  function maybeStartOnboarding() {
   if (isOnboarded()) return
-  if (currentStatus === 'unsupported') { markOnboarded(); return }
-  if (state.place == null) return
   if (modal.open && !isOnboardingOpen()) return
-  showOnboarding()
+  if (currentStatus === 'unsupported') {
+   showOnboarding(state.place == null ? 2 : 3)
+   return
+  }
+  if (!savedScan?.card) {
+   showOnboarding(1)
+  } else if (state.place == null) {
+   showOnboarding(2)
+  } else {
+   showOnboarding(3)
+  }
  }
 
  function getInitials(name) {
@@ -418,17 +581,17 @@
 
  window._openCardProfile = showCardDetails
 
- window.onMenzzaPlacePicked = () => {
-  maybeStartOnboarding()
- }
-
  window.onMenzzaNfcStatus = status => {
+  const changed = status !== currentStatus
   currentStatus = status
   if (status !== 'enabled') isReading = false
   renderBar()
+  if (!changed) return
   if (isOnboardingOpen()) {
-   onboardError = ''
-   showOnboarding()
+   if (onboardStep === 1 && !step1ScannedCard) {
+    onboardError = ''
+    showOnboarding(1)
+   }
   } else if (modal.open && $('guideNfcSlot')) {
    window.renderGuideNfcSection($('guideNfcSlot'))
   } else {
@@ -441,16 +604,16 @@
   onboardError = ''
   cardEl.classList.add('nfc-reading')
   renderBar()
-  if (isOnboardingOpen()) showOnboarding()
+  if (isOnboardingOpen() && onboardStep === 1 && !step1ScannedCard) showOnboarding(1)
  }
 
  window.onMenzzaNfcError = message => {
   isReading = false
   cardEl.classList.remove('nfc-reading')
   renderBar()
-  if (isOnboardingOpen()) {
+  if (isOnboardingOpen() && onboardStep === 1 && !step1ScannedCard) {
    onboardError = message
-   showOnboarding()
+   showOnboarding(1)
    triggerShake($('nfcOnboard'))
   } else {
    triggerShake(cardEl)
@@ -462,14 +625,10 @@
   if (!card || !card.meals) return
   isReading = false
   onboardError = ''
-  const wasOnboarded = isOnboarded()
-  markOnboarded()
-  if (!wasOnboarded) {
-   window.MenzzaNFC.requestNotificationPermissionIfNeeded?.()
-  }
 
+  const inOnboarding = !isOnboarded()
   const detectedCity = CITY_BY_CODE[card.cityCode]
-  const citySwitched = detectedCity ? switchCity(detectedCity) : false
+  const citySwitched = detectedCity ? switchCity(detectedCity, inOnboarding) : false
 
   const d = now()
   const curKey = month(d)
@@ -499,10 +658,22 @@
   savedScan = { card }
   try { localStorage.setItem(NFC_KEY, JSON.stringify(savedScan)) } catch {}
 
-  const msg = citySwitched
-   ? 'Kartica očitana · Prebačeno na ' + CITIES[detectedCity].name
-   : 'Kartica očitana'
-  save(msg)
+  if (inOnboarding) {
+   try { localStorage.setItem(key, JSON.stringify(state)) } catch {}
+   render()
+   playScanChime()
+   renderBar()
+   updateProfileBadge()
+   if (onboardStep <= 1) {
+    step1ScannedCard = card
+    showOnboarding(1)
+   } else if (onboardStep === 2 && citySwitched && typeof switchMapCity === 'function') {
+    switchMapCity(detectedCity)
+   }
+   return
+  }
+
+  save()
   if (state.place == null) choose()
   playScanChime()
   renderBar()
@@ -523,6 +694,10 @@
  } catch {}
 
  if (!consumedPending) {
-  maybeStartOnboarding()
+  if (!isOnboarded()) {
+   maybeStartOnboarding()
+  } else if (state.place == null) {
+   choose()
+  }
  }
 })()

@@ -8,6 +8,7 @@
 <link rel="preload" href="bowl.svg?v=3" as="image">
 <style>
 :root.dark{--bg:#0c1022}
+.native-app #startup{display:none!important}
 @keyframes bowlPulse{from{transform:scale(.86);opacity:.68}to{transform:scale(1.08);opacity:1}}
 #startup{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;background:var(--bg,#f3f5fb);pointer-events:none}
 #startup img,.loading-bowl,#map[aria-busy=true]::after{animation:bowlPulse .62s ease-in-out infinite alternate}
@@ -17,16 +18,17 @@
 @media(prefers-reduced-motion:reduce){#startup img,.loading-bowl,#map[aria-busy=true]::after{animation:none;opacity:1}}
 </style>
 <script>
+if(window.MenzzaNFC)document.documentElement.classList.add('native-app')
 try{const t=JSON.parse(localStorage.getItem('menza.bg.v1'))?.theme;if(t===2||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch{}
 document.addEventListener('DOMContentLoaded',()=>document.getElementById('startup')?.remove(),{once:true})
 </script>
 <link rel="stylesheet" href="vendor/manrope.css?v=1">
 <link rel="stylesheet" href="style.css?v=11">
-<link rel="stylesheet" href="dashboard.css?v=16">
+<link rel="stylesheet" href="dashboard.css?v=17">
 <link rel="stylesheet" href="vendor/leaflet.css?v=1.9.4">
 <script defer src="vendor/leaflet.js?v=1.9.4"></script>
 <script defer src="menu.js?v=2"></script><script defer src="restaurants.js?v=32"></script>
-<script defer src="mapa.js?v=7"></script><script defer src="sc.js?v=13"></script><script defer src="menzza.js?v=15"></script><script defer src="nfc.js?v=10"></script>
+<script defer src="mapa.js?v=8"></script><script defer src="sc.js?v=13"></script><script defer src="menzza.js?v=16"></script><script defer src="nfc.js?v=11"></script>
 <style>
 #menzza-logo{font:inherit;letter-spacing:inherit;gap:inherit;border:0;padding:0;background:none;box-shadow:none;transform:none}
 #menzza-logo.jumping img{position:relative;z-index:1001;animation:none;pointer-events:none;filter:drop-shadow(0 2px 2px #10174430)}

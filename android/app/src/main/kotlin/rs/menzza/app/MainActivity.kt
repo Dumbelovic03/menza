@@ -16,10 +16,12 @@ import android.nfc.TagLostException
 import android.nfc.tech.IsoDep
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.CookieManager
@@ -55,7 +57,13 @@ class MainActivity : ComponentActivity() {
     private var pageReady = false
 
     @Volatile
+    private var activityResumed = false
+
+    @Volatile
     private var pendingCardJson: String? = null
+
+    @Volatile
+    private var pendingNotifResult: Boolean? = null
 
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
@@ -75,6 +83,11 @@ class MainActivity : ComponentActivity() {
     ) { granted ->
         if (granted) {
             NotificationHelper.scheduleDailyAlarm(this)
+        }
+        if (activityResumed && pageReady) {
+            dispatchNotificationPermissionResult(granted)
+        } else {
+            pendingNotifResult = granted
         }
     }
 
@@ -123,6 +136,18 @@ class MainActivity : ComponentActivity() {
         )
         setContentView(rootLayout)
         applySystemBarColors(isSystemDark)
+
+        // Hold native splash cleanly until WebView finishes initial load (capped at 450 ms)
+        val splashStart = SystemClock.elapsedRealtime()
+        rootLayout.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val ready = pageReady || (SystemClock.elapsedRealtime() - splashStart) >= 450L
+                if (ready) {
+                    rootLayout.viewTreeObserver.removeOnPreDrawListener(this)
+                }
+                return ready
+            }
+        })
 
         rootLayout.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -266,12 +291,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
         webView.onResume()
         enableReaderMode()
         notifyWebNfcStatus()
+        val pendingNotif = pendingNotifResult
+        if (pendingNotif != null && pageReady) {
+            pendingNotifResult = null
+            dispatchNotificationPermissionResult(pendingNotif)
+        }
     }
 
     override fun onPause() {
+        activityResumed = false
         disableReaderMode()
         webView.onPause()
         super.onPause()
@@ -399,6 +431,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun dispatchNotificationPermissionResult(granted: Boolean) {
+        if (!pageReady) return
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.onMenzzaNotificationPermissionResult && window.onMenzzaNotificationPermissionResult($granted);",
+                null,
+            )
+        }
+    }
+
     private fun applySystemBarColors(dark: Boolean) {
         val bg = if (dark) COLOR_BG_DARK else COLOR_BG_LIGHT
         rootLayout.setBackgroundColor(bg)
@@ -494,6 +536,21 @@ class MainActivity : ComponentActivity() {
                     !NotificationHelper.hasPermission(this@MainActivity)
                 ) {
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun enableNotificationsForOnboarding() {
+            runOnUiThread {
+                NotificationHelper.setEnabled(this@MainActivity, true)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !NotificationHelper.hasPermission(this@MainActivity)
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    NotificationHelper.scheduleDailyAlarm(this@MainActivity)
+                    dispatchNotificationPermissionResult(NotificationHelper.hasPermission(this@MainActivity))
                 }
             }
         }
